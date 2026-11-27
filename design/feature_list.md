@@ -25,7 +25,7 @@ Purpose: Enable inspectors to conduct and submit lift spot-checks digitally with
 |------------|------------------------|---------------------|----------|
 | F01.1 Lift selection | Search and select a lift using its unique ID, block or location. | Selecting a lift displays the correct lift record and its assigned contractor. | P0 |
 | F01.2 Lift information | Retrieve stored lift details automatically. | Lift ID, location and contractor are populated from the selected record. | P0 |
-| F01.3 Digital checklist | Display checklist items grouped by inspection area. | The checklist contains the approved EMS inspection items and clearly identifies each item. | P0 |
+| F01.3 Digital checklist | Display checklist items grouped by inspection area. | The checklist contains the items on the **official EMS A4 checklist** (mandated - not our own list) and clearly identifies each item. | P0 |
 | F01.4 Checklist responses | Allow inspectors to mark each item as Pass or Defect. | Each applicable item has a recorded result before the inspection can be submitted. | P0 |
 | F01.5 Bulk checklist action | Allow inspectors to mark applicable items as All Pass. | The shortcut fills eligible items, and inspectors can subsequently change individual results. | P1 |
 | F01.6 Defect capture | Record details when an item fails inspection. | A failed item can be linked to a defect description, location and severity where required. | P0 |
@@ -55,22 +55,24 @@ Purpose: Ensure that defects discovered during inspections are recorded consiste
 | F02.10 Rectification history | Maintain a record of defect-related changes. | Assignment changes, status updates and verification decisions are retrievable. | P1 |
 | F02.11 Reopening defects | Return unsatisfactory repairs for further work. | An authorised inspector can reject a repair, provide a reason and return the defect to an actionable status. | P0 |
 
-### F03 - Contractor Rectification and Sign-Off
+### F03 - Rectification Record and Verification
 
-Purpose: Establish accountability by requiring contractors to acknowledge assigned defects, record repair progress and provide evidence before inspectors verify completion.
+Purpose: Hold lift companies accountable by recording what they report and having an EMS inspector verify each repair before it closes.
+
+> **Re-scoped after the EMS clarification call:** lift companies do not use the system. EMS staff record the lift company's progress and reported fix, and inspectors verify it. Struck-through rows are removed. Details: [ems-clarification-call.md](ems-clarification-call.md#what-to-remove-or-re-scope).
 
 | Subfeature | Functional requirement | Acceptance criteria | Priority |
 |------------|------------------------|---------------------|----------|
-| F03.1 Contractor authentication | Provide secure contractor access. | Contractors can access the system only through an authenticated account. | P0 |
-| F03.2 Assigned-defect inbox | Display defects assigned to the logged-in contractor. | The contractor can view assigned defects with their current statuses and deadlines. | P0 |
-| F03.3 Defect acknowledgement | Record acknowledgement of an assignment. | Acknowledging a defect updates its status and records the action timestamp. | P0 |
-| F03.4 Defect details | Display the information needed to rectify a defect. | The contractor can access the defect description, lift location, deadline and permitted evidence. | P0 |
-| F03.5 Progress updates | Record repair progress and completion notes. | Submitted updates are saved against the correct defect. | P0 |
-| F03.6 Repair evidence upload | Allow contractors to submit photographs or supporting evidence. | Evidence is stored against the correct defect and is accessible to authorised inspectors. | P0 |
-| F03.7 Electronic sign-off | Capture contractor confirmation of completed work. | The system records the signing user's identity, timestamp and confirmation. | P0 |
-| F03.8 Inspector verification | Allow inspectors to approve or reject submitted repairs. | Approval advances the defect towards closure; rejection requires a reason and returns it for further work. | P0 |
-| F03.9 Verified closure | Close a defect only after the required verification. | Contractor sign-off alone cannot close a defect awaiting inspector verification. | P0 |
-| F03.10 Sign-off history | Retain the sign-off and verification records. | Authorised users can retrieve the contractor submission and final inspector decision. | P1 |
+| ~~F03.1 Contractor authentication~~ | ~~Provide secure contractor access.~~ | Removed - no contractor accounts. | - |
+| ~~F03.2 Assigned-defect inbox~~ | ~~Display defects assigned to the logged-in contractor.~~ | Removed - replaced by the per-company defect export (F05.4). | - |
+| ~~F03.3 Defect acknowledgement~~ | ~~Record acknowledgement of an assignment.~~ | Removed - nobody left to acknowledge. | - |
+| F03.4 Defect details | Display the information EMS needs to follow up a defect. | Inspector and admin can see the description, lift location, lift company, deadline, notes and evidence. | P0 |
+| F03.5 Progress notes | EMS staff record what the lift company reports. | Notes are saved against the correct defect with the EMS user who entered them. | P0 |
+| F03.6 Repair evidence upload | Attach the lift company's service report or repair photos. | Evidence is stored against the correct defect and is accessible to authorised EMS users. | P0 |
+| F03.7 Record lift company's fix | EMS staff record that the lift company reports the defect fixed. | The record holds the EMS user, timestamp, what the company reported and its evidence, and moves the defect to pending verification. | P0 |
+| F03.8 Inspector verification | Allow inspectors to approve or reject a reported repair. | Approval closes the defect; rejection requires a reason and returns it to open. | P0 |
+| F03.9 Verified closure | Close a defect only after the required verification. | Recording the lift company's fix alone cannot close a defect. | P0 |
+| F03.10 Rectification history | Retain the recorded fix and verification decisions. | Authorised users can retrieve what was recorded and the final inspector decision. | P1 |
 
 ### F04 - Lift and Contractor Records
 
@@ -136,6 +138,21 @@ Purpose: Provide managers with a concise view of outstanding work without introd
 | F08.3 Contractor overview | Summarise assigned defects by contractor and status. | The summary matches the underlying defect data for the selected filters. | P1 |
 | F08.4 Inspection summary | Summarise inspections completed during a selected period. | The summary reflects the selected date range and inspection records. | P1 |
 
+### F09 - Weekly Assignments and Carry-Forward
+
+Purpose: Replace the team lead's weekly email and paper list, show how many lifts were checked and how many were missed, and make sure missed lifts are never forgotten. Added after the EMS clarification call ([ems-clarification-call.md](ems-clarification-call.md#what-to-add)).
+
+| Subfeature | Functional requirement | Acceptance criteria | Priority |
+|------------|------------------------|---------------------|----------|
+| F09.1 Assign checks | The team lead assigns lifts, or whole blocks, to an inspector for a week with a due date. | Each assigned lift appears once in that inspector's list for that week. Assigning a block adds all of its lifts. | P0 |
+| F09.2 My week | The inspector's home lists this week's assigned lifts with done / outstanding status. | Submitting an inspection for an assigned lift marks the assignment done without extra steps. | P0 |
+| F09.3 Team progress | The team lead sees assigned, done and outstanding counts per inspector for a selected week. | Counts match the underlying assignment records. | P0 |
+| F09.4 Outstanding alert | Warn the inspector, and show the team lead, when assigned lifts are outstanding near or past the due date. | An in-app banner and badge appear from the configured day until every assignment is done or remarked. Email or push is P2. | P0 |
+| F09.5 Remark for missed checks | An outstanding assignment past its due date needs a remark. | The inspector cannot dismiss the alert without a remark, and the remark is stored against that assignment. | P0 |
+| F09.6 Automatic carry-forward | Move outstanding assignments into the next week automatically. | Each missed lift appears in next week's list marked as carried over, with its remark. No lift is dropped or duplicated. | P0 |
+| F09.7 Assignment history and export | Keep and export the record of assignments, completions, remarks and carry-overs. | The team lead can export a week or date range to CSV, including carried-over items and remarks. | P1 |
+| F09.8 Bulk assign | Assign from a CSV list. | Valid rows are assigned, and each rejected row is reported with a reason. | P1 |
+
 ---
 
 ## Feature traceability to Problem Statement 12b
@@ -149,5 +166,6 @@ This table shows how the proposed features address the stated project requiremen
 | Fewer pages | F01, F02, F03, F06 | Core workflows are consolidated into a small number of focused screens. |
 | Defects organised by lift company | F02, F04 | Defects can be retrieved and managed by responsible contractor. |
 | Due dates | F02 | Rectification deadlines and overdue work can be tracked. |
-| Contractor sign-off | F03 | Contractors acknowledge assignments, submit evidence and sign off completed work. |
+| Contractor sign-off | F03 | EMS records the lift company's reported fix and evidence, and an inspector verifies it before closure (lift companies do not use the app). |
 | Mobile-first design | F06 | Inspectors can use the application on phones without horizontal scrolling. |
+| Weekly assignments and tracking (EMS clarification call) | F09, F08 | Team leads assign weekly checks, see what was done and missed, and missed lifts carry forward with a remark. |

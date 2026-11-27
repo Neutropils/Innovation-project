@@ -14,7 +14,7 @@ Each person owns one end-to-end slice: tables, API, pages and tests. P0 load is 
 | Kwan | Lift and contractor records, bulk import, security | F04.1-F04.5, F01.1-F01.2 (lift search API and picker), F05.1, F05.2, F05.5, F07.1-F07.5, F06.4 (shared toasts), seed data, deployment, README | `lifts`, `contractors`, `users.contractor_id`, `defect_events` | Lifts (inspector home), Admin (lifts, contractors, users, import) |
 | Kandha | Inspection (inspector) | F01.3-F01.12, F01.13 map link (P2), F05.3 inspection export, F06.5-F06.6 offline (P2) | `checklist_items`, `inspections`, `inspection_results` | Inspection checklist, Inspection history and report |
 | Si Qi | Defect management and overview (EMS) | F02.1-F02.10, F05.4 defect export, F05.6 filtered reports, F08.1-F08.4 | `defects`, due-date rules | Defects by contractor, Overview |
-| Jerald | Contractor rectification and sign-off | F03.1-F03.10 (includes F02.11), shared photo upload service (F01.7, F03.6), F05.7 scan import (P2) | `defect_updates`, `attachments`, `signoffs` | Contractor inbox, Defect detail (also where inspectors verify) |
+| Jerald | Contractor rectification and sign-off | F03.1-F03.10 (includes F02.11), shared photo upload service (F01.7, F03.6), F05.7 PDF / paper form scan import (P2) | `defect_updates`, `attachments`, `signoffs` | Contractor inbox, Defect detail (also where inspectors verify) |
 | Group | Shared infrastructure | Auth (done), JWT + role guards (done), mobile layout (F06.1, F06.2 - each owner checks their own pages at 390px) | - | Login (done) |
 
 ### P0 count per member
@@ -48,6 +48,10 @@ Changes to make in `IT Innovation Features.docx` before building. Most remove du
 | 12 | Priority | Map link is not in the brief; two items share the number F01.12 | F01.12 (map) | P2, as a Google Maps link from the lift address. Renumber it F01.13 |
 | 13 | Priority | Offline storage and sync are costly | F06.5, F06.6 | P2 until EMS confirms motor rooms have no signal. Server drafts (F01.9) cover most of the need |
 | 14 | Priority | Contract details are not needed for the core loop | F04.4 | P2 |
+| 15 | Remove | EMS clarification call: lift companies will not use the system | F03.1-F03.3, F03.7 | Drop the contractor role, inbox and acknowledge. EMS records the lift company's fix; inspector verification stays |
+| 16 | Gap | No weekly assignment, progress or carry-forward - EMS's main ask on the call | New F09.1-F09.8 | New `assignments` table and `/assignments` page (takes the Inbox slot) |
+| 17 | Gap | Checklist must be the official EMS A4 form, not ours | F01.3 | Replaces fix 9 once the form arrives (via Faris / Joel) |
+| 18 | Gap | Nothing sends defects to the lift company once the inbox goes | F05.4 | Per-company defect export that EMS emails out |
 
 ---
 
@@ -184,7 +188,7 @@ Wave 2 - P1 widening
 
 Wave 3 - P2 and polish (only items EMS confirms)
   ├── Kandha: offline drafts + sync, map link
-  ├── Jerald: scan import (OCR)
+  ├── Jerald: PDF / paper form scan import (OCR) - pre-fills a form the inspector confirms
   ├── Kwan:   contract details, deployment, README
   └── All:    390px check of every page
 ```
@@ -199,14 +203,17 @@ Wave 3 - P2 and polish (only items EMS confirms)
 
 **3. Photo storage.** Supabase Storage (already on Supabase, no extra account) or local disk (simpler, lost on redeploy). Needs `multer` either way.
 
+**4. Scope change from the EMS clarification call (decide before changing code).** Contractors are out of the app, and weekly assignments with carry-forward are in. That empties most of Jerald's contractor slice and changes Si Qi's `TRANSITIONS`. Proposal: Jerald takes F09 (assignments), and the defect statuses drop to `open`, `pending_verification` and `closed`. The tables and the "Working Independently" ownership above stay as they are until the team agrees. Full proposal and per-owner changes: [ems-clarification-call.md](ems-clarification-call.md#code-changes-per-owner-not-done-yet).
+
 ### Open questions for EMS
 
-Each answer moves a feature between P0 and P2. Tick off any the briefing already settled.
+Each answer moves a feature between P0 and P2. Tick off any the briefing already settled. Ask the rest in the EMS WhatsApp group with the lift manager. New questions from the call are in [ems-clarification-call.md](ems-clarification-call.md#questions-still-open).
 
-- [ ] How are due dates set: by severity, or by each contractor's contract? (F02.5, F02.6)
-- [ ] Can we have the official spot-check checklist? (F01.3)
+- [ ] How are due dates set: by severity, or by each contractor's contract? (F02.5, F02.6) - asked on the call, not answered
+- [x] Can we have the official spot-check checklist? (F01.3) - yes, it is mandated; EMS is resending it
 - [ ] Do motor rooms have mobile signal, and do inspectors need to work offline? (F06.5, F06.6)
 - [ ] What is bulk imported: only the lift list, or contractors and past inspections too? Is there a sample Excel file? (F05.1)
-- [ ] Should defects go straight to the lift's contractor, or does an EMS officer assign them? (F02.4)
-- [ ] Are there still paper forms that need scanning in? (F05.7)
-- [ ] Is a typed confirmation enough for contractor sign-off, or must they draw a signature? (F03.7)
+- [x] Should defects go straight to the lift's contractor, or does an EMS officer assign them? (F02.4) - contractors are not in the system, so EMS sends the defects out
+- [ ] Are there still paper forms that need scanning in? (F05.7) - paper is used today, but only until the app replaces it
+- [x] ~~Is a typed confirmation enough for contractor sign-off, or must they draw a signature? (F03.7)~~ - moot, contractors do not sign in the app
+- [x] Do contractors use the system? - no, EMS staff only
