@@ -98,13 +98,14 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 
 | Method | Path | Roles | Owner | Purpose |
 |--------|------|-------|-------|---------|
-| GET | `/api/lifts?q=` | inspector, admin | Kwan | Search lifts by code, block or street |
-| GET | `/api/lifts/:id` | inspector, admin | Kwan | Lift with its contractor |
-| POST / PATCH | `/api/lifts`, `/api/lifts/:id` | admin | Kwan | Create, edit |
-| POST | `/api/lifts/import` | admin | Kwan | CSV/Excel import -> accepted count + rejected rows with reasons |
-| GET | `/api/contractors`, `/api/contractors/:id` | inspector, admin | Kwan | List, detail with lifts |
-| POST / PATCH | `/api/contractors`, `/api/contractors/:id` | admin | Kwan | Create, edit |
-| GET / POST / PATCH | `/api/users`, `/api/users/:id` | admin | Kwan | User management, link contractor accounts |
+| GET | `/api/lifts?q=` | inspector, admin | Kwan | **Built.** Every lift (active or not) with `liftName`, `contractorName`, `lastInspectedAt` (Singapore date), `openDefects`, `overdueDefects`, `pendingVerification`. `q` searches code, block, label, street, town, postal code |
+| GET | `/api/lifts/:id` | inspector, admin | Kwan | **Built.** One lift, same shape |
+| POST / PATCH | `/api/lifts`, `/api/lifts/:id` | admin | Kwan | **Built.** Create, edit (PATCH takes any fields; `isActive: false` deactivates). 409 `DUPLICATE_LIFT_CODE` |
+| GET | `/api/lifts/export` | admin | Kwan | **Built.** The register as CSV (import columns plus active and last check) |
+| POST | `/api/lifts/import` | admin | Kwan | **Built.** JSON `{ csv, dryRun }` - the page reads the CSV in the browser. Returns `{ total, accepted, ready, fixes, rejected }`; `dryRun: false` saves the ready rows in one transaction |
+| GET | `/api/contractors`, `/api/contractors/:id` | inspector, admin | Kwan | **Built.** List with `liftCount` (active lifts); detail adds `lifts` |
+| POST / PATCH | `/api/contractors`, `/api/contractors/:id` | admin | Kwan | **Built.** 409 `DUPLICATE_CONTRACTOR` (name, ignoring case), 409 `CONTRACTOR_HAS_LIFTS` when deactivating one with active lifts |
+| GET / POST / PATCH | `/api/users`, `/api/users/:id` | admin | Kwan | **Built.** POST returns `temporaryPassword` once. 409 `DUPLICATE_EMAIL`, 422 `CONTRACTOR_REQUIRED`, 409 `CANNOT_DEACTIVATE_SELF` / `CANNOT_CHANGE_OWN_ROLE` |
 | GET | `/api/checklist-items` | inspector, admin | Kandha | Active items by section |
 | POST | `/api/inspections` | inspector | Kandha | `{ liftId }` -> new draft |
 | GET | `/api/inspections?liftId=&from=&to=` | inspector, admin | Kandha | History |
