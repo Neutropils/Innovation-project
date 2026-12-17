@@ -25,7 +25,7 @@ Purpose: Enable inspectors to conduct and submit lift spot-checks digitally with
 |------------|------------------------|---------------------|----------|
 | F01.1 Lift selection | Search and select a lift using its unique ID, block or location. | Selecting a lift displays the correct lift record and its assigned contractor. | P0 |
 | F01.2 Lift information | Retrieve stored lift details automatically. | Lift ID, location and contractor are populated from the selected record. | P0 |
-| F01.3 Digital checklist | Display checklist items grouped by inspection area. | The checklist contains the items on the **official EMS A4 checklist** (mandated - not our own list) and clearly identifies each item. | P0 |
+| F01.3 Digital checklist | Display checklist items grouped by inspection area. | The checklist contains the items on the **official EMS A4 checklist** (mandated - not our own list): 25 items coded A1-A9, B1-B8 and C1-C8 as on the paper form ([ems-drive-review.md](ems-drive-review.md)). | P0 |
 | F01.4 Checklist responses | Allow inspectors to mark each item as Pass or Defect. | Each applicable item has a recorded result before the inspection can be submitted. | P0 |
 | F01.5 Bulk checklist action | Allow inspectors to mark applicable items as All Pass. | The shortcut fills eligible items, and inspectors can subsequently change individual results. | P1 |
 | F01.6 Defect capture | Record details when an item fails inspection. | A failed item can be linked to a defect description, location and severity where required. | P0 |

@@ -50,8 +50,12 @@ Changes to make in `IT Innovation Features.docx` before building. Most remove du
 | 14 | Priority | Contract details are not needed for the core loop | F04.4 | P2 |
 | 15 | Remove | EMS clarification call: lift companies will not use the system | F03.1-F03.3, F03.7 | Drop the contractor role, inbox and acknowledge. EMS records the lift company's fix; inspector verification stays |
 | 16 | Gap | No weekly assignment, progress or carry-forward - EMS's main ask on the call | New F09.1-F09.8 | New `assignments` table and `/assignments` page (takes the Inbox slot) |
-| 17 | Gap | Checklist must be the official EMS A4 form, not ours | F01.3 | Replaces fix 9 once the form arrives (via Faris / Joel) |
+| 17 | Gap | Checklist must be the official EMS A4 form, not ours | F01.3 | **Done** - the form was in the EMS Drive; the seed and prototype use it and retire the old items ([ems-drive-review.md](ems-drive-review.md)) |
 | 18 | Gap | Nothing sends defects to the lift company once the inbox goes | F05.4 | Per-company defect export that EMS emails out |
+| 19 | Gap | The paper form records more than Pass / Defect: servicing date, remarks on any item, ARD and EBOPS replacement date, town council, who rectified and when | F01.3, F01.6, F03.7, F04.1 | Proposed fields and owners in [ems-drive-review.md](ems-drive-review.md#form-fields-we-dont-capture-yet) |
+| 20 | Priority | EMS stresses evidence of the quality of the check (photos, audit trail) | F01.7 | Proposed: raise F01.7 to P0 |
+| 21 | Gap | Nothing on fitting the Microsoft ecosystem, the main adoption barrier EMS named | - | Add a "Path to Microsoft" section to architecture.md |
+| 22 | Gap | Inspection detail lists only active checklist items, so retiring the old items hides past answers | F01.11, F01.12 | Kandha: also list retired items the inspection answered, before the shared database is re-seeded |
 
 ---
 
@@ -146,7 +150,7 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 | `major` | TBC with EMS (placeholder: 7) |
 | `minor` | TBC with EMS (placeholder: 14) |
 
-The day counts live in `SEVERITY_DUE_DAYS` in `services/defectService.js`, so changing them after the EMS answer is a one-line edit.
+The day counts live in `SEVERITY_DUE_DAYS` in `services/defectService.js`, so changing them after the EMS answer is a one-line edit. The official form says lift contractors clear defects **within 2 weeks**, so 14 days is the likely answer for every severity unless EMS wants shorter deadlines for critical defects.
 
 ### Display IDs
 
@@ -209,11 +213,12 @@ Wave 3 - P2 and polish (only items EMS confirms)
 
 Each answer moves a feature between P0 and P2. Tick off any the briefing already settled. Ask the rest in the EMS WhatsApp group with the lift manager. New questions from the call are in [ems-clarification-call.md](ems-clarification-call.md#questions-still-open).
 
-- [ ] How are due dates set: by severity, or by each contractor's contract? (F02.5, F02.6) - asked on the call, not answered
-- [x] Can we have the official spot-check checklist? (F01.3) - yes, it is mandated; EMS is resending it
+- [ ] How are due dates set: by severity, or by each contractor's contract? (F02.5, F02.6) - asked on the call, not answered; the official form says "within 2 weeks"
+- [x] Can we have the official spot-check checklist? (F01.3) - yes, it is mandated; found in the EMS Drive and loaded into the seed
 - [ ] Do motor rooms have mobile signal, and do inspectors need to work offline? (F06.5, F06.6)
 - [ ] What is bulk imported: only the lift list, or contractors and past inspections too? Is there a sample Excel file? (F05.1)
 - [x] Should defects go straight to the lift's contractor, or does an EMS officer assign them? (F02.4) - contractors are not in the system, so EMS sends the defects out
 - [ ] Are there still paper forms that need scanning in? (F05.7) - paper is used today, but only until the app replaces it
 - [x] ~~Is a typed confirmation enough for contractor sign-off, or must they draw a signature? (F03.7)~~ - moot, contractors do not sign in the app
-- [x] Do contractors use the system? - no, EMS staff only
+- [x] Do contractors use the system? - no, EMS staff only (but the 12b owner's June deck has them acknowledging and signing off in the app - confirm with Daniel)
+- [ ] Questions about the official form's other fields (servicing date, signatures, ARD and EBOPS replacement date, town council): see [ems-drive-review.md](ems-drive-review.md#questions-for-daniel-ems-whatsapp-group)

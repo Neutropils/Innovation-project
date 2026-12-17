@@ -41,7 +41,17 @@ The follow-up call with EMS changed the scope. Full notes: [ems-clarification-ca
 - **Contractors do not use the system.** It is for EMS staff only. "Contractor sign-off" is now a record that EMS staff enter for the lift company, and an inspector still verifies it.
 - **The work starts from a weekly assignment.** The team lead gives each officer a list of blocks or lifts to check by the end of the week. Today this is done by email and paper.
 - **Missed checks must not be forgotten.** The system alerts the officer about outstanding lifts, asks for a remark and carries them into next week automatically.
-- **EMS mandates an official A4 checklist** with only a few items. We must use it instead of our own.
+- **EMS mandates an official A4 checklist.** We must use it instead of our own. The form in the EMS Drive has 25 items in 3 sections (motor room, lift car, hoistway and lift pit) and is now in the seed.
+
+### What the EMS Drive added
+
+Full review: [ems-drive-review.md](ems-drive-review.md).
+
+- **Defects are cleared within 2 weeks** (note on the official form and in the 12b owner's workflow).
+- **Fit with Microsoft** is the main barrier to adoption; the logic of the earlier prototypes was fine. We need a credible path to Excel, SharePoint and Power Automate.
+- **Evidence of the quality of the check**, not just a tick: photos and an audit trail.
+- **Lift records are kept for up to 5 years**, downloaded as a file every year.
+- The paper form also records the servicing date, remarks on any item, the ARD and EBOPS replacement date, and who rectified each defect and when.
 
 ---
 
@@ -183,7 +193,7 @@ EMS rates prototypes on three levels:
 - **Contractor accounts** - EMS confirmed lift companies will not use the system.
 - **Email or push notifications** - P2. In-app alerts cover outstanding checks first.
 
-To confirm with EMS: offline use, scanning paper forms into the system, and how due dates are set. The questions the clarification call raised are in [ems-clarification-call.md](ems-clarification-call.md#questions-still-open). These are listed as open questions in [feature-dependencies.md](feature-dependencies.md#open-questions-for-ems).
+To confirm with EMS: offline use, scanning paper forms into the system, and whether the form's 2-week deadline applies to every defect. The questions the clarification call raised are in [ems-clarification-call.md](ems-clarification-call.md#questions-still-open). These are listed as open questions in [feature-dependencies.md](feature-dependencies.md#open-questions-for-ems).
 
 ---
 
@@ -200,7 +210,7 @@ To confirm with EMS: offline use, scanning paper forms into the system, and how 
 | Defects closed without inspector approval | 0 - enforced by the status rules |
 | Assigned lifts lost between weeks | 0 - every missed lift is carried over with its remark |
 | Team lead can answer "how many done, how many left?" | One screen, per officer, for any week |
-| Checklist items | Match the official EMS A4 form |
+| Checklist items | Match the official EMS A4 form (25 items, A1-C8) |
 | Bulk import | Every rejected row reported with a reason |
 | EMS fidelity rating | Medium |
 
@@ -212,3 +222,4 @@ To confirm with EMS: offline use, scanning paper forms into the system, and how 
 - `EMS_NYP_PS_Prototype_Tracker.xlsx` - joint NYP-EMS prototype tracker (item 4C.1)
 - `Lift_SpotCheck_V2_Prototype_Review.docx` - our review of both earlier prototypes, 28 Oct 2026
 - `IT Innovation Features.docx` - our feature list F01-F08 with acceptance criteria
+- EMS Drive: `EM Problem Statement - Digitising Lift Servicing.pdf` (Daniel Koh, 10 Jun 2026, with the official A4 form), `EM_Services_Briefing_for_Students (Additional Context).pdf`, `EMS_Event_Transcript_6_Nov_2026.txt` and the shared Q&A doc - see [ems-drive-review.md](ems-drive-review.md)

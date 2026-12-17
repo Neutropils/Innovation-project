@@ -12,7 +12,7 @@ Source: `EMS x NYP Problem Statement Clarification.txt` (recording of the follow
 1. **Contractors will not use the system.** It is for EMS staff only. The contractor login, inbox and contractor-side sign-off go away.
 2. **Team leaders give officers a weekly list of lifts to check**, and EMS wants to see how many were done and how many were missed.
 3. **Unfinished lifts must not be forgotten.** The system should alert the officer, ask for a remark, and **carry the missed lifts into next week automatically**. This was the main thing EMS asked for.
-4. **There is an official A4 checklist and we must use it.** It only has a few items. Our 25-item placeholder gets replaced.
+4. **There is an official A4 checklist and we must use it.** It was described as "only a few items", but the form in the EMS Drive has 25 items in 3 sections. It is now in the code - see [ems-drive-review.md](ems-drive-review.md).
 5. **There is now a WhatsApp group with the lift manager.** Send screenshots there during the build so the design suits the real users.
 
 ---
@@ -22,7 +22,7 @@ Source: `EMS x NYP Problem Statement Clarification.txt` (recording of the follow
 | Time | What was said | What it means for us |
 |------|---------------|----------------------|
 | 10:12:51 | Each town council has a lift department that spot-checks lifts **after the lift company finishes its servicing**. Lifts come from different brands and companies. | Confirms the inspector-led spot-check. Defects are still grouped by lift company. |
-| 10:15:03 - 10:15:56 | "You all should follow the one" - EMS has a **mandated A4 paper checklist** with "only a few items". It went to the last batch through Joel; Cherry will resend it if needed. | Replace our 25-item placeholder (from Prototype 2) with the official items. Checklist length and "All Pass" behaviour may change. |
+| 10:15:03 - 10:15:56 | "You all should follow the one" - EMS has a **mandated A4 paper checklist** with "only a few items". It went to the last batch through Joel; Cherry will resend it if needed. | Replace our 25-item placeholder (from Prototype 2) with the official items. **Done:** the form (25 items, codes A1-C8) was already in the EMS Drive - see [ems-drive-review.md](ems-drive-review.md). |
 | 10:16:02 - 10:16:34 | Today the team lead **emails an officer a list of blocks to check by the end of the week**. The officer fills in paper on site, scans it and emails it back. | The real workflow starts with an **assignment**, not with an officer searching for any lift. |
 | 10:16:34 - 10:17:07 | There is **no overview of how many blocks were checked and how many were left out**. Missed blocks get forgotten when next week's list arrives. "If really things happen, we want to keep track." | We need a progress view (assigned / done / outstanding) and a permanent record of what was missed and why. |
 | 10:17:10 - 10:17:59 | Example: the team lead assigns 20 lifts and the officer does 15. The system should send a **notification or alert** about the 5 left, the officer **puts in a remark**, and the system **automatically brings the 5 forward to next week**. | New P0 feature: outstanding alerts, a required remark, and automatic carry-forward. |
@@ -42,7 +42,7 @@ Source: `EMS x NYP Problem Statement Clarification.txt` (recording of the follow
 | How an inspection starts | Inspector searches any lift | Inspector works through **this week's assigned lifts** (search stays for ad-hoc checks) |
 | What is tracked | Defects only | Defects **and** weekly assignment completion |
 | Missed checks | Not modelled | Alert, required remark, automatic carry-forward to next week |
-| Checklist | 25 placeholder items from Prototype 2 | Official EMS A4 form (a few items) |
+| Checklist | 25 placeholder items from Prototype 2 | Official EMS A4 form: 25 items, A1-A9 motor room, B1-B8 lift car, C1-C8 hoistway and lift pit |
 | Defect rectification | Contractor acknowledges, updates, uploads proof and e-signs in the app | EMS sends defects to the lift company outside the app. EMS staff record the lift company's reported fix, and an inspector verifies it |
 | Inbox page | Contractor home | Removed. Its slot becomes the **Assignments** page, so the page count stays at 8 plus login |
 | Biggest risk | Defect status loop | Defect status loop **and** carry-forward correctness (nothing silently dropped) |
@@ -68,7 +68,7 @@ Source: `EMS x NYP Problem Statement Clarification.txt` (recording of the follow
 
 | Item | Why | Priority |
 |------|-----|----------|
-| Official checklist items in the seed and in `checklist_items` | EMS mandates its form (10:15:24). | P0, once received |
+| Official checklist items in the seed and in `checklist_items` | EMS mandates its form (10:15:24). | P0 - **done** in the seed and prototype ([ems-drive-review.md](ems-drive-review.md)) |
 | "Record lift company's fix" action on Defect detail | The lift company no longer signs off in the app, so EMS staff log what the company reported (note plus their service report or photo). This keeps the "contractor sign-off" in the 12b brief as a record, entered by EMS. | P0 |
 | Defect list per lift company (PDF or CSV) | Replaces the contractor inbox: this is what EMS emails to each lift company. Builds on F05.4 defect export. | P0 |
 | Assignment counts on Overview | "How many blocks have been conducted and how many have been left out" (10:16:34). | P0 |
@@ -107,7 +107,7 @@ Carry-forward without a cron job (we have no worker process): one idempotent ser
 | Contractor e-sign (F03.7) | Checkbox plus `POST /api/defects/:id/signoff` | Becomes "Record lift company's fix" by inspector or admin, with the company's report attached. No e-signature. | The lift company is outside the app |
 | Contractor auth (F03.1) and data isolation (risk 6.5, `users.contractor_id`, own-company filters) | Built into routes and tests | Remove the contractor checks. Keep the column unused for now (no destructive migration). | No contractor users |
 | Statuses `acknowledged` and `in_progress` | In `TRANSITIONS` and the seed | Proposed: drop them. Map existing rows to `open` in a new migration. | Nobody left to set them |
-| 25-item placeholder checklist | `seed.js` `CHECKLIST` | Replace with the official form once received. | 10:15:24 |
+| 25-item placeholder checklist | `seed.js` `CHECKLIST` | **Done:** replaced with the official form; old items are retired, not deleted. | 10:15:24 |
 | Open question "typed or drawn signature?" | feature-dependencies.md | Closed - no contractor signature. | Answered by 10:32:11 |
 | Contractor actor in the architecture diagram | `architecture-diagram.md` | Remove. | No contractor users |
 
@@ -193,8 +193,8 @@ The ownership changes below are a proposal for the team to agree on. Jerald's co
 
 | Owner | Change |
 |-------|--------|
-| **Kwan** | Remove `contractor` from `ROLE_HOMES` and `ROLE_META`, the Users tab and the seed logins. Set the inspector home to `/assignments`. Swap the `/inbox` nav entry for `/assignments` in `routes.js` and `App.jsx`. Seed demo assignments, including one carried-over row. Load the official checklist into the seed when it arrives. Update the prototype demo accounts in `frontend/src/prototype/`. |
-| **Kandha** | Use the official checklist (re-check "All Pass per section" with only a few items). On submit, call `assignmentService.markDone(liftId, inspectorId, inspectionId)` in the same transaction as `createFromInspection`. Show "Assigned this week" on the checklist header. |
+| **Kwan** | Remove `contractor` from `ROLE_HOMES` and `ROLE_META`, the Users tab and the seed logins. Set the inspector home to `/assignments`. Swap the `/inbox` nav entry for `/assignments` in `routes.js` and `App.jsx`. Seed demo assignments, including one carried-over row. ~~Load the official checklist into the seed~~ (done). Update the prototype demo accounts in `frontend/src/prototype/`. |
+| **Kandha** | The official checklist is in the seed (still 25 items in 3 sections, so "All Pass per section" stays). Before anyone re-seeds the shared database, make the inspection detail also list retired items the inspection answered ([ems-drive-review.md](ems-drive-review.md#what-changed-in-code)). On submit, call `assignmentService.markDone(liftId, inspectorId, inspectionId)` in the same transaction as `createFromInspection`. Show "Assigned this week" on the checklist header. |
 | **Si Qi** | Change `TRANSITIONS` to the [proposed workflow](#proposed-defect-workflow) and add a migration mapping `acknowledged` / `in_progress` to `open`. Remove contractor checks from `GET /api/defects/:id` and `/history`. Add "Export for lift company" (per-company PDF or CSV). Add assignment counts to Overview from `assignmentService.getWeekSummary()`. |
 | **Jerald** | Remove `pages/contractor/InboxPage.jsx`, `ContractorDefectView.jsx` and the contractor-only routes (`/api/inbox`, `acknowledge`). Re-role `updates` and `signoff` to inspector and admin ("Record lift company's fix"). Keep verify, PhotoUpload and `attachmentService`. **Proposed new scope: F09** - `assignments` table, `assignmentService` (`assign`, `markDone`, `rollOver`, `getWeekSummary`), `/api/assignments` routes and the `/assignments` page. The scan feature (F05.7, P2) can instead scan the paper checklist or the lift company's signed service report. |
 | **Group** | Update `tests/shared/skeletonRoutes.test.js` for the removed and added routes. Re-run the whole loop on a phone: assign, check, defect, record fix, verify, close, then a missed lift carrying over. |
@@ -205,8 +205,8 @@ The ownership changes below are a proposal for the team to agree on. Jerald's co
 
 Ask these in the EMS WhatsApp group. Attach screenshots where you can.
 
-1. **Due dates:** set by severity, or by each lift company's contract? What are the day counts? (Asked at 10:12, not answered.)
-2. **Official checklist:** please send the A4 form (Faris or Joel may already have it from the last batch).
+1. **Due dates:** set by severity, or by each lift company's contract? What are the day counts? (Asked at 10:12, not answered. The official form says defects are cleared within 2 weeks - confirm whether that applies to every defect.)
+2. ~~**Official checklist:** please send the A4 form.~~ Found in the EMS Drive ("Digitising Lift Servicing.pdf", pages 4-5). Questions about the form's other fields are in [ems-drive-review.md](ems-drive-review.md#questions-for-daniel-ems-whatsapp-group).
 3. **Sending defects to the lift company:** how is it done today (email, a form)? Is a per-company PDF or CSV export enough?
 4. **Recording the fix:** how does the lift company report that a defect is fixed (service report, photo, phone call)? Must an officer re-check on site before closing, and is that the same officer or anyone?
 5. **Assigning:** by block or by individual lift? Which day does the week start and end? Does every lift need a spot-check after every monthly servicing?
@@ -223,7 +223,7 @@ Ask these in the EMS WhatsApp group. Attach screenshots where you can.
 | # | Action | Who |
 |---|--------|-----|
 | 1 | Join the EMS WhatsApp group (link via Faris) | Everyone |
-| 2 | Get the official A4 checklist from Faris, Joel or Cherry | Kwan |
+| 2 | ~~Get the official A4 checklist from Faris, Joel or Cherry~~ Done - found in the EMS Drive and loaded into the seed | Kwan |
 | 3 | Post questions 1-9 above in the WhatsApp group | Kwan |
 | 4 | Team agrees on the ownership change and the proposed defect workflow before anyone changes code | Group |
 | 5 | Each owner makes their code changes from the table above on their own branch | Each owner |
@@ -233,6 +233,7 @@ Ask these in the EMS WhatsApp group. Attach screenshots where you can.
 
 ## Docs Updated With This Report
 
+- [ems-drive-review.md](ems-drive-review.md) - the official checklist and the other gaps found in the EMS Drive (added later, 1 Dec 2026)
 - [problem-statement.md](problem-statement.md) - users, workflows, risks, scope and success criteria
 - [feature_list.md](feature_list.md) - new F09, F03 re-scoped, F01.3 official checklist
 - [feature-dependencies.md](feature-dependencies.md) - open questions ticked, new review rows and a team flag
