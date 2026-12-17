@@ -13,19 +13,7 @@ function tokenFor(role) {
 
 // [method, path, an allowed role, a refused role]
 const PLACEHOLDERS = [
-  // Kwan
-  ['get', '/api/lifts', 'inspector', 'contractor'],
-  ['post', '/api/lifts/import', 'admin', 'inspector'],
-  ['get', '/api/lifts/1', 'inspector', 'contractor'],
-  ['post', '/api/lifts', 'admin', 'inspector'],
-  ['patch', '/api/lifts/1', 'admin', 'inspector'],
-  ['get', '/api/contractors', 'admin', 'contractor'],
-  ['get', '/api/contractors/1', 'inspector', 'member'],
-  ['post', '/api/contractors', 'admin', 'inspector'],
-  ['patch', '/api/contractors/1', 'admin', 'inspector'],
-  ['get', '/api/users', 'admin', 'inspector'],
-  ['post', '/api/users', 'admin', 'inspector'],
-  ['patch', '/api/users/1', 'admin', 'contractor'],
+  // Kwan - lifts, contractors and users built; tested in tests/kwan/
   // Kandha - built; tested in tests/kandha/
   // Si Qi - detail, history and assign built; tested in tests/siqi/
   ['get', '/api/defects', 'admin', 'contractor'],
