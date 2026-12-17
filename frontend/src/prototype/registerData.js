@@ -5,12 +5,20 @@
 // Writes are kept in memory: they last until the page is reloaded.
 import { todayIso } from '@/pages/lifts/liftDisplay'
 import { CONTRACTORS, DEFECTS, isOverdue } from './mockData'
+import { inspectionRequest } from './inspectionRecords'
 
-// Dates are relative to today so "last checked" stays realistic whenever the demo runs.
-const day = (offset) => {
-  const d = new Date()
-  d.setDate(d.getDate() + offset)
-  return todayIso(d)
+// A lift's last check is the date of its latest submitted inspection (Kandha's
+// inspectionRecords.js), so the Lifts page, its suggestions and the inspection history
+// always agree, and a newly submitted inspection shows straight away. null = never checked.
+function lastCheckDate(liftId) {
+  const res = inspectionRequest({
+    method: 'get',
+    path: '/inspections',
+    params: { status: 'submitted', liftId },
+    deps: { findLift: () => null, findContractor: () => null },
+  })
+  const latest = res?.body.data[0] // newest first
+  return latest?.submittedAt ? todayIso(new Date(latest.submittedAt)) : null
 }
 
 // contractor id -> [contact name, email, phone] (fictional)
@@ -21,21 +29,21 @@ const CONTACTS = {
   4: ['Wei Ling Goh', 'weiling.goh@meridian.example', '6123 4504'],
 }
 
-// [id, liftCode, block, label, street, town, postalCode, contractorId, last checked N days ago (null = never)]
+// [id, liftCode, block, label, street, town, postalCode, contractorId]
 // Lift codes match the defects in mockData.js, so counts and links line up across pages.
 const LIFT_ROWS = [
-  [1, 'LIFT-0427', '512', 'Lift A', 'Hougang Ave 10', 'Hougang', '530512', 1, 2],
-  [2, 'LIFT-0428', '512', 'Lift B', 'Hougang Ave 10', 'Hougang', '530512', 1, 2],
-  [3, 'LIFT-0311', '208', 'Lift B', 'Serangoon Central', 'Serangoon', '550208', 1, 4],
-  [4, 'LIFT-0102', '101', 'Lift A', 'Hougang Ave 1', 'Hougang', '530101', 1, 9],
-  [5, 'LIFT-0518', '330', 'Lift C', 'Anchorvale St', 'Sengkang', '540330', 2, 3],
-  [6, 'LIFT-0519', '330', 'Lift D', 'Anchorvale St', 'Sengkang', '540330', 2, 10],
-  [7, 'LIFT-0640', '415', 'Lift A', 'Fernvale Rd', 'Sengkang', '790415', 2, 12],
-  [8, 'LIFT-0233', '77', 'Lift B', 'Lorong Limau', 'Whampoa', '320077', 3, 1],
-  [9, 'LIFT-0761', '902', 'Lift A', 'Tampines Ave 4', 'Tampines', '520902', 3, 20],
-  [10, 'LIFT-0855', '640', 'Lift B', 'Punggol Dr', 'Punggol', '820640', 4, 0],
-  [11, 'LIFT-0903', '18', 'Lift A', 'Jalan Membina', 'Tiong Bahru', '160018', 4, null],
-  [12, 'LIFT-0764', '905', 'Lift C', 'Tampines Ave 4', 'Tampines', '520905', 3, 47],
+  [1, 'LIFT-0427', '512', 'Lift A', 'Hougang Ave 10', 'Hougang', '530512', 1],
+  [2, 'LIFT-0428', '512', 'Lift B', 'Hougang Ave 10', 'Hougang', '530512', 1],
+  [3, 'LIFT-0311', '208', 'Lift B', 'Serangoon Central', 'Serangoon', '550208', 1],
+  [4, 'LIFT-0102', '101', 'Lift A', 'Hougang Ave 1', 'Hougang', '530101', 1],
+  [5, 'LIFT-0518', '330', 'Lift C', 'Anchorvale St', 'Sengkang', '540330', 2],
+  [6, 'LIFT-0519', '330', 'Lift D', 'Anchorvale St', 'Sengkang', '540330', 2],
+  [7, 'LIFT-0640', '415', 'Lift A', 'Fernvale Rd', 'Sengkang', '790415', 2],
+  [8, 'LIFT-0233', '77', 'Lift B', 'Lorong Limau', 'Whampoa', '320077', 3],
+  [9, 'LIFT-0761', '902', 'Lift A', 'Tampines Ave 4', 'Tampines', '520902', 3],
+  [10, 'LIFT-0855', '640', 'Lift B', 'Punggol Dr', 'Punggol', '820640', 4],
+  [11, 'LIFT-0903', '18', 'Lift A', 'Jalan Membina', 'Tiong Bahru', '160018', 4],
+  [12, 'LIFT-0764', '905', 'Lift C', 'Tampines Ave 4', 'Tampines', '520905', 3],
 ]
 
 // [id, name, email, role, contractorId, isActive] - the first three are the demo logins
@@ -59,9 +67,8 @@ export function resetRegister() {
     const [contactName, contactEmail, contactPhone] = CONTACTS[c.id] ?? ['', '', '']
     return { ...c, contactName, contactEmail, contactPhone, isActive: true }
   })
-  lifts = LIFT_ROWS.map(([id, liftCode, block, label, street, town, postalCode, contractorId, checkedAgo]) => ({
+  lifts = LIFT_ROWS.map(([id, liftCode, block, label, street, town, postalCode, contractorId]) => ({
     id, liftCode, block, label, street, town, postalCode, contractorId, isActive: true,
-    lastInspectedAt: checkedAgo === null ? null : day(-checkedAgo),
   }))
   users = USER_ROWS.map(([id, name, email, role, contractorId, isActive]) => ({ id, name, email, role, contractorId, isActive }))
 }
@@ -77,7 +84,8 @@ function liftToApi(lift) {
   const defects = DEFECTS.filter((d) => d.liftCode === lift.liftCode && d.status !== 'closed')
   return {
     ...lift,
-    liftName: `Blk ${lift.block}${lift.label ? ` ${lift.label}` : ''}`,
+    lastInspectedAt: lastCheckDate(lift.id),
+    liftName:`Blk ${lift.block}${lift.label ? ` ${lift.label}` : ''}`,
     contractorName: contractorName(lift.contractorId),
     openDefects: defects.length,
     overdueDefects: defects.filter((d) => isOverdue(d)).length,
@@ -118,7 +126,7 @@ function saveLift(body, existing) {
     Object.assign(existing, fields)
     return ok(liftToApi(existing))
   }
-  const lift = { id: nextId(lifts), ...fields, lastInspectedAt: null }
+  const lift = { id: nextId(lifts), ...fields }
   lifts.push(lift)
   return ok(liftToApi(lift), 201)
 }
@@ -127,7 +135,7 @@ function liftsCsv() {
   const header = ['lift_code', 'block', 'lift', 'street', 'town', 'postal_code', 'contractor', 'active', 'last_checked']
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const lines = lifts.map((l) =>
-    [l.liftCode, l.block, l.label, l.street, l.town, l.postalCode, contractorName(l.contractorId), l.isActive ? 'yes' : 'no', l.lastInspectedAt ?? '']
+    [l.liftCode, l.block, l.label, l.street, l.town, l.postalCode, contractorName(l.contractorId), l.isActive ? 'yes' : 'no', lastCheckDate(l.id) ?? '']
       .map(cell).join(',')
   )
   return [header.join(','), ...lines].join('\n')
@@ -251,7 +259,7 @@ function importLifts(body) {
   const dryRun = body.dryRun !== false
   if (!dryRun) {
     for (const { row, contractorName: _name, ...fields } of result.ready) {
-      lifts.push({ id: nextId(lifts), ...fields, isActive: true, lastInspectedAt: null })
+      lifts.push({ id: nextId(lifts), ...fields, isActive: true })
     }
   }
   return ok({ dryRun, total: result.total, accepted: result.ready.length, ready: result.ready, fixes: result.fixes, rejected: result.rejected })

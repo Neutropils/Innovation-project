@@ -1,14 +1,27 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { resetRegister } from '@/prototype/registerData'
+import { registerRequest, resetRegister } from '@/prototype/registerData'
+import { CHECKLIST, inspectionRequest, resetInspections } from '@/prototype/inspectionRecords'
 import { failReads, renderAt, serveDemoData } from './helpers'
 
 jest.mock('@/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn(), patch: jest.fn() } }))
 
 beforeEach(() => {
   resetRegister()
+  resetInspections()
   serveDemoData()
 })
+
+// Ivy Tan submits an all-pass inspection of a lift through the prototype inspection API
+function submitInspection(liftId) {
+  const user = { id: 1, name: 'Ivy Tan', role: 'inspector' }
+  const find = (resource) => (id) => registerRequest({}, { method: 'get', path: `/${resource}/${id}` })?.body.data ?? null
+  const deps = { findLift: find('lifts'), findContractor: find('contractors') }
+  const call = (method, path, body) => inspectionRequest({ method, path, body, user, deps }).body.data
+  const draft = call('post', '/inspections', { liftId })
+  call('put', `/inspections/${draft.id}/results`, { results: CHECKLIST.map((i) => ({ checklistItemId: i.id, result: 'pass' })) })
+  call('post', `/inspections/${draft.id}/submit`)
+}
 
 afterEach(() => {
   localStorage.clear()
@@ -43,7 +56,19 @@ describe('Lifts page - inspector', () => {
     expect(cards).toHaveLength(3)
     expect(within(cards[0]).getByText('LIFT-0903')).toBeInTheDocument()
     expect(within(cards[0]).getByText('Never spot-checked')).toBeInTheDocument()
-    expect(within(cards[1]).getByText('Not checked for 47 days')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('LIFT-0102')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('1 overdue defect')).toBeInTheDocument()
+    expect(within(cards[1]).getByText('1 repair to verify')).toBeInTheDocument()
+  })
+
+  it('takes the last check from the inspection history, so a new inspection shows straight away', async () => {
+    submitInspection(11) // LIFT-0903, never checked until now
+    renderAt('/lifts', 'inspector')
+    await screen.findByText('12 lifts in the register')
+    expect(within(allLifts().getByText('LIFT-0903').closest('li')).getByText('Checked today')).toBeInTheDocument()
+    const suggested = within(screen.getByRole('region', { name: 'Suggested next checks' }))
+    expect(suggested.queryByText('LIFT-0903')).not.toBeInTheDocument()
+    expect(suggested.queryByText('Never spot-checked')).not.toBeInTheDocument()
   })
 
   it('links to the repairs waiting to be verified', async () => {

@@ -13,35 +13,37 @@
 import { DEFECTS, PERIOD_DAYS, SEVERITY_DUE_DAYS, day } from './mockData'
 import { createDefectsFromInspection } from './defectRecords'
 
-// Same placeholder checklist as backend/src/seed.js (25 items in 3 sections)
+// The official EMS spot-check form - the same list as backend/src/seed.js CHECKLIST
+// (25 items in 3 sections, coded by the section letter and item number on the A4 form)
 const CHECKLIST_ROWS = [
-  ['Motor room', 'MR-01', 'Machine and motor run without abnormal noise or vibration'],
-  ['Motor room', 'MR-02', 'Brake operates correctly and brake linings are not worn'],
-  ['Motor room', 'MR-03', 'Controller panel is closed, labelled and free of burn marks'],
-  ['Motor room', 'MR-04', 'Overspeed governor and its seal are intact'],
-  ['Motor room', 'MR-05', 'Suspension ropes show no broken wires or excessive wear'],
-  ['Motor room', 'MR-06', 'Motor room lighting and ventilation are working'],
-  ['Motor room', 'MR-07', 'Rescue device and instructions are in place'],
-  ['Motor room', 'MR-08', 'Motor room door is locked and warning signage is displayed'],
-  ['Lift car', 'LC-01', 'Car doors open and close smoothly'],
-  ['Lift car', 'LC-02', 'Door safety edge or sensor reopens the doors'],
-  ['Lift car', 'LC-03', 'All car buttons respond and light up'],
-  ['Lift car', 'LC-04', 'Alarm bell and intercom reach the help line'],
-  ['Lift car', 'LC-05', 'Emergency light works when power is cut'],
-  ['Lift car', 'LC-06', 'Car stops level with each landing'],
-  ['Lift car', 'LC-07', 'Car ventilation fan is working'],
-  ['Lift car', 'LC-08', 'Car lighting and floor indicator are working'],
-  ['Lift car', 'LC-09', 'Lift licence and capacity notice are displayed'],
-  ['Hoistway and pit', 'HP-01', 'Landing doors close fully and cannot be opened without the car'],
-  ['Hoistway and pit', 'HP-02', 'Landing door locks engage correctly'],
-  ['Hoistway and pit', 'HP-03', 'Landing call buttons and indicators work at every floor'],
-  ['Hoistway and pit', 'HP-04', 'Pit is dry and free of rubbish'],
-  ['Hoistway and pit', 'HP-05', 'Buffers are in place and undamaged'],
-  ['Hoistway and pit', 'HP-06', 'Pit stop switch cuts power to the lift'],
-  ['Hoistway and pit', 'HP-07', 'Pit lighting is working'],
-  ['Hoistway and pit', 'HP-08', 'Counterweight guard is in place'],
+  ['Motor room', 'A1', 'Motor room cleanliness - any debris?'],
+  ['Motor room', 'A2', 'Cleanliness of traction machine - any leakage?'],
+  ['Motor room', 'A3', 'Controller contactors and relays - any humming?'],
+  ['Motor room', 'A4', 'Bearings - any abnormal noise?'],
+  ['Motor room', 'A5', 'Wire ropes (main rope and governor rope) and sheaves - any wear or red dust?'],
+  ['Motor room', 'A6', 'Brake drum and lining - sign of wearing off? Oily?'],
+  ['Motor room', 'A7', 'Governor machine - any abnormal noise?'],
+  ['Motor room', 'A8', 'Anti-crime device - functioning?'],
+  ['Motor room', 'A9', 'ARD and EBOPS - functioning? Replacement date?'],
+  ['Lift car', 'B1', 'COB buttons and CPI - functioning?'],
+  ['Lift car', 'B2', 'Car fan and grille - any abnormalities?'],
+  ['Lift car', 'B3', 'Car lights and diffuser - lighted up and clear?'],
+  ['Lift car', 'B4', 'Car door operation - any noise?'],
+  ['Lift car', 'B5', 'Door side gaps - less than 10 mm?'],
+  ['Lift car', 'B6', 'Sill to sill clearance - less than 35 mm?'],
+  ['Lift car', 'B7', 'Safety edge and sensor - functioning?'],
+  ['Lift car', 'B8', 'Travelling - any jerkiness?'],
+  ['Hoistway and lift pit', 'C1', 'Hall buttons and HPI - functioning?'],
+  ['Hoistway and lift pit', 'C2', 'All landing door locks adjustment - any noise?'],
+  ['Hoistway and lift pit', 'C3', 'All landing door shoes, tracks and eccentric rollers clearance - any sign of wear and tear?'],
+  ['Hoistway and lift pit', 'C4', 'All landing door self-closing devices - self-closing?'],
+  ['Hoistway and lift pit', 'C5', 'Levelling at each landing - level?'],
+  ['Hoistway and lift pit', 'C6', 'Car top safety and cleanliness - any safety netting?'],
+  ['Hoistway and lift pit', 'C7', 'All safety switches - functioning?'],
+  ['Hoistway and lift pit', 'C8', 'Lift pit cleanliness - any debris?'],
 ]
 
+export { CHECKLIST_ROWS }
 export const CHECKLIST = CHECKLIST_ROWS.map(([section, code, description], i) => ({
   id: i + 1, section, code, description, sortOrder: i + 1,
 }))
@@ -51,9 +53,9 @@ const itemByCode = (code) => CHECKLIST.find((i) => i.code === code)
 const INSPECTORS = [{ id: 1, name: 'Ivy Tan' }, { id: 4, name: 'Darren Ong' }]
 
 // The checklist item behind each demo defect in mockData.js
-const DEFECT_ITEM = {
-  88: 'LC-02', 81: 'MR-02', 79: 'LC-08', 74: 'HP-01', 72: 'LC-04', 70: 'LC-06', 66: 'HP-07',
-  63: 'MR-03', 60: 'LC-05', 57: 'LC-01', 52: 'MR-04', 49: 'LC-02', 45: 'HP-04', 41: 'HP-05',
+export const DEFECT_ITEM = {
+  88: 'B7', 81: 'A6', 79: 'B3', 74: 'C3', 72: 'B1', 70: 'C5', 66: 'C6',
+  63: 'A3', 60: 'A9', 57: 'B2', 52: 'A7', 49: 'B7', 45: 'C8', 41: 'A5',
 }
 // Lifts that get routine all-pass checks (LIFT-0903 has never been inspected in the register)
 const ROUTINE_LIFTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]

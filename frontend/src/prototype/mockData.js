@@ -31,14 +31,14 @@ const ROWS = [
   [74, 'LIFT-0102', 'Blk 101 Lift A', 'Landing door gap too wide', 'major', 'pending_verification', 1, 9],
   [72, 'LIFT-0518', 'Blk 330 Lift C', 'Alarm button intercom silent', 'critical', 'open', 2, 3],
   [70, 'LIFT-0519', 'Blk 330 Lift D', 'Levelling off by 15 mm', 'major', 'in_progress', 2, 10],
-  [66, 'LIFT-0640', 'Blk 415 Lift A', 'Pit light not working', 'minor', 'pending_verification', 2, 12],
-  [63, 'LIFT-0233', 'Blk 77 Lift B', 'Controller fault log errors', 'major', 'open', 3, 1],
-  [60, 'LIFT-0233', 'Blk 77 Lift B', 'Emergency light battery flat', 'critical', 'acknowledged', 3, 5],
-  [57, 'LIFT-0761', 'Blk 902 Lift A', 'Handrail loose', 'minor', 'in_progress', 3, 20],
-  [52, 'LIFT-0855', 'Blk 640 Lift B', 'Overspeed governor tag expired', 'major', 'open', 4, 0],
+  [66, 'LIFT-0640', 'Blk 415 Lift A', 'Car top safety netting torn', 'minor', 'pending_verification', 2, 12],
+  [63, 'LIFT-0233', 'Blk 77 Lift B', 'Controller relays humming loudly', 'major', 'open', 3, 1],
+  [60, 'LIFT-0233', 'Blk 77 Lift B', 'ARD battery past replacement date', 'critical', 'acknowledged', 3, 5],
+  [57, 'LIFT-0761', 'Blk 902 Lift A', 'Car fan grille loose', 'minor', 'in_progress', 3, 20],
+  [52, 'LIFT-0855', 'Blk 640 Lift B', 'Governor machine grinding noise', 'major', 'open', 4, 0],
   [49, 'LIFT-0102', 'Blk 101 Lift A', 'Car door edge rubber torn', 'minor', 'closed', 1, 18],
-  [45, 'LIFT-0518', 'Blk 330 Lift C', 'Hoistway debris', 'minor', 'closed', 2, 25],
-  [41, 'LIFT-0855', 'Blk 640 Lift B', 'Buffer oil low', 'major', 'closed', 4, 40],
+  [45, 'LIFT-0518', 'Blk 330 Lift C', 'Debris in the lift pit', 'minor', 'closed', 2, 25],
+  [41, 'LIFT-0855', 'Blk 640 Lift B', 'Governor rope showing red dust', 'major', 'closed', 4, 40],
 ]
 
 // Lift ids in the demo lift register (prototype/registerData.js LIFT_ROWS), so the Defects

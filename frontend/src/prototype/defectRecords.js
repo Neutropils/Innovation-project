@@ -31,7 +31,7 @@ const PROGRESS = {
     'Technician on site. Fault confirmed inside the car; lift stays in service while we wait for the part.',
     'Replacement part arrived. Fitting booked for tomorrow morning outside peak hours.',
   ],
-  'Hoistway and pit': [
+  'Hoistway and lift pit': [
     'Technician inspected the hoistway and pit. Lift taken out of service for 2 hours to make it safe.',
     'Work scheduled with a second technician, as the pit needs two people on site.',
   ],

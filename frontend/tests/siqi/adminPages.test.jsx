@@ -408,14 +408,14 @@ describe('Where each defect came from', () => {
     renderAt('/defects')
     const row = await screen.findByRole('link', { name: /DEF-000088/ })
     const d = DEFECTS.find((x) => x.id === 88)
-    expect(row).toHaveTextContent('LC-02 Door safety edge or sensor reopens the doors · Lift car')
+    expect(row).toHaveTextContent('B7 Safety edge and sensor - functioning? · Lift car')
     expect(row).toHaveTextContent(`from ${d.inspectionCode}`)
   })
 
   it('finds defects by checklist code, and exports the checklist item and inspection', () => {
-    expect(queryDefects({ q: 'LC-02' }).map((d) => d.id).sort()).toEqual([49, 88])
+    expect(queryDefects({ q: 'B7' }).map((d) => d.id).sort()).toEqual([49, 88])
     const [header, first] = defectsCsv({ q: 'DEF-000088' }).split('\n')
     expect(header).toContain('Checklist item,Inspection')
-    expect(first).toContain('LC-02 Door safety edge or sensor reopens the doors')
+    expect(first).toContain('B7 Safety edge and sensor - functioning?')
   })
 })

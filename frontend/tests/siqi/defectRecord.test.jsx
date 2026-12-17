@@ -95,7 +95,7 @@ describe('Defect details', () => {
 
     await user.click(within(summary).getByRole('button', { name: 'Show details' }))
     expect(within(summary).getByText('Checklist item')).toBeInTheDocument()
-    expect(summary).toHaveTextContent('LC-02 Door safety edge or sensor reopens the doors')
+    expect(summary).toHaveTextContent('B7 Safety edge and sensor - functioning?')
     const d = DEFECTS.find((x) => x.id === 88)
     expect(within(summary).getByRole('link', { name: d.inspectionCode })).toHaveAttribute('href', `/inspections?report=${d.inspectionId}`)
     expect(summary).toHaveTextContent('Major = fix within 7 days')
@@ -135,7 +135,7 @@ describe('Rectification history', () => {
     expect(rows[0]).not.toHaveTextContent('Found in')
     await user.click(within(rows[0]).getByRole('button'))
     expect(rows[0]).toHaveTextContent('Found in')
-    expect(rows[0]).toHaveTextContent('HP-01')
+    expect(rows[0]).toHaveTextContent('C3')
     expect(rows[0]).toHaveTextContent('Assigned to')
 
     // Sign-off: evidence and confirmation

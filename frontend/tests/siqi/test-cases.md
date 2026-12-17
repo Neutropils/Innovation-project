@@ -72,4 +72,4 @@
 | 68 | defectRecord.test.jsx | Defect page details | Checklist item, inspection link, raiser, location and due rule hidden until Show details; Hide details hides them |
 | 69 | defectRecord.test.jsx | Prototype history data | Matches each status; defect 49 includes a rejection loop; entries in time order, none in the future |
 | 70 | adminPages.test.jsx | Defect list row | Shows the failed checklist item, its section and "from INS-..." |
-| 71 | adminPages.test.jsx | Search and export by checklist | Searching "LC-02" finds its defects; CSV has Checklist item and Inspection columns |
+| 71 | adminPages.test.jsx | Search and export by checklist | Searching "B7" finds its defects; CSV has Checklist item and Inspection columns |

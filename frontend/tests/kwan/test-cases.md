@@ -62,6 +62,7 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 47 | Offline with nothing saved | Offline state, not an error |
 | 48 | Admin opens Lifts | Edit link instead of Start inspection (inspector-only route) |
 | 49 | Empty register as admin | Import lifts link to the Admin import tab |
+| 70 | Inspector submits an inspection of a never-checked lift | Lift shows "Checked today" and leaves the suggestions (last check comes from the inspection history) |
 
 ## adminPage.test.jsx - Admin page
 
@@ -87,3 +88,11 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 67 | Upload an empty file | Refused |
 | 68 | File with the wrong columns | Names the missing columns |
 | 69 | Every row rejected | Import button disabled; nothing saved |
+
+## officialChecklist.test.js - the official EMS spot-check form in the prototype
+
+| # | What is Tested | Expected Outcome |
+|---|---------------|-----------------|
+| 70 | Prototype checklist codes and order | 25 items, A1-A9, B1-B8, C1-C8 in form order, sort order 1-25 |
+| 71 | Prototype checklist sections | Motor room (9), Lift car (8), Hoistway and lift pit (8) |
+| 72 | Demo defects | Every demo defect is linked to an item on the form |
