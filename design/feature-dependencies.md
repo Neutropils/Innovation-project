@@ -14,7 +14,7 @@ Each person owns one end-to-end slice: tables, API, pages and tests. P0 load is 
 | Kwan | Lift and contractor records, bulk import, security | F04.1-F04.5, F01.1-F01.2 (lift search API and picker), F05.1, F05.2, F05.5, F07.1-F07.5, F06.4 (shared toasts), seed data, deployment, README | `lifts`, `contractors`, `users.contractor_id`, `defect_events` | Lifts (inspector home), Admin (lifts, contractors, users, import) |
 | Kandha | Inspection (inspector) | F01.3-F01.12, F01.13 map link (P2), F05.3 inspection export, F06.5-F06.6 offline (P2) | `checklist_items`, `inspections`, `inspection_results` | Inspection checklist, Inspection history and report |
 | Si Qi | Defect management and overview (EMS) | F02.1-F02.10, F05.4 defect export, F05.6 filtered reports, F08.1-F08.4 | `defects`, due-date rules | Defects by contractor, Overview |
-| Jerald | Contractor rectification and sign-off | F03.1-F03.10 (includes F02.11), shared photo upload service (F01.7, F03.6), F05.7 scan import (P2) | `defect_updates`, `attachments`, `signoffs` | Contractor inbox, Defect detail (also where inspectors verify) |
+| Jerald | Contractor rectification and sign-off | F03.1-F03.10 (includes F02.11), shared photo upload service (F01.7, F03.6), F05.7 PDF / paper form scan import (P2) | `defect_updates`, `attachments`, `signoffs` | Contractor inbox, Defect detail (also where inspectors verify) |
 | Group | Shared infrastructure | Auth (done), JWT + role guards (done), mobile layout (F06.1, F06.2 - each owner checks their own pages at 390px) | - | Login (done) |
 
 ### P0 count per member
@@ -48,6 +48,14 @@ Changes to make in `IT Innovation Features.docx` before building. Most remove du
 | 12 | Priority | Map link is not in the brief; two items share the number F01.12 | F01.12 (map) | P2, as a Google Maps link from the lift address. Renumber it F01.13 |
 | 13 | Priority | Offline storage and sync are costly | F06.5, F06.6 | P2 until EMS confirms motor rooms have no signal. Server drafts (F01.9) cover most of the need |
 | 14 | Priority | Contract details are not needed for the core loop | F04.4 | P2 |
+| 15 | Remove | EMS clarification call: lift companies will not use the system | F03.1-F03.3, F03.7 | Drop the contractor role, inbox and acknowledge. EMS records the lift company's fix; inspector verification stays |
+| 16 | Gap | No weekly assignment, progress or carry-forward - EMS's main ask on the call | New F09.1-F09.8 | New `assignments` table and `/assignments` page (takes the Inbox slot) |
+| 17 | Gap | Checklist must be the official EMS A4 form, not ours | F01.3 | **Done** - the form was in the EMS Drive; the seed and prototype use it and retire the old items ([ems-drive-review.md](ems-drive-review.md)) |
+| 18 | Gap | Nothing sends defects to the lift company once the inbox goes | F05.4 | Per-company defect export that EMS emails out |
+| 19 | Gap | The paper form records more than Pass / Defect: servicing date, remarks on any item, ARD and EBOPS replacement date, town council, who rectified and when | F01.3, F01.6, F03.7, F04.1 | Proposed fields and owners in [ems-drive-review.md](ems-drive-review.md#form-fields-we-dont-capture-yet) |
+| 20 | Priority | EMS stresses evidence of the quality of the check (photos, audit trail) | F01.7 | Proposed: raise F01.7 to P0 |
+| 21 | Gap | Nothing on fitting the Microsoft ecosystem, the main adoption barrier EMS named | - | Add a "Path to Microsoft" section to architecture.md |
+| 22 | Gap | Inspection detail lists only active checklist items, so retiring the old items hides past answers | F01.11, F01.12 | Kandha: also list retired items the inspection answered, before the shared database is re-seeded |
 
 ---
 
@@ -98,13 +106,14 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 
 | Method | Path | Roles | Owner | Purpose |
 |--------|------|-------|-------|---------|
-| GET | `/api/lifts?q=` | inspector, admin | Kwan | Search lifts by code, block or street |
-| GET | `/api/lifts/:id` | inspector, admin | Kwan | Lift with its contractor |
-| POST / PATCH | `/api/lifts`, `/api/lifts/:id` | admin | Kwan | Create, edit |
-| POST | `/api/lifts/import` | admin | Kwan | CSV/Excel import -> accepted count + rejected rows with reasons |
-| GET | `/api/contractors`, `/api/contractors/:id` | inspector, admin | Kwan | List, detail with lifts |
-| POST / PATCH | `/api/contractors`, `/api/contractors/:id` | admin | Kwan | Create, edit |
-| GET / POST / PATCH | `/api/users`, `/api/users/:id` | admin | Kwan | User management, link contractor accounts |
+| GET | `/api/lifts?q=` | inspector, admin | Kwan | **Built.** Every lift (active or not) with `liftName`, `contractorName`, `lastInspectedAt` (Singapore date), `openDefects`, `overdueDefects`, `pendingVerification`. `q` searches code, block, label, street, town, postal code |
+| GET | `/api/lifts/:id` | inspector, admin | Kwan | **Built.** One lift, same shape |
+| POST / PATCH | `/api/lifts`, `/api/lifts/:id` | admin | Kwan | **Built.** Create, edit (PATCH takes any fields; `isActive: false` deactivates). 409 `DUPLICATE_LIFT_CODE` |
+| GET | `/api/lifts/export` | admin | Kwan | **Built.** The register as CSV (import columns plus active and last check) |
+| POST | `/api/lifts/import` | admin | Kwan | **Built.** JSON `{ csv, dryRun }` - the page reads the CSV in the browser. Returns `{ total, accepted, ready, fixes, rejected }`; `dryRun: false` saves the ready rows in one transaction |
+| GET | `/api/contractors`, `/api/contractors/:id` | inspector, admin | Kwan | **Built.** List with `liftCount` (active lifts); detail adds `lifts` |
+| POST / PATCH | `/api/contractors`, `/api/contractors/:id` | admin | Kwan | **Built.** 409 `DUPLICATE_CONTRACTOR` (name, ignoring case), 409 `CONTRACTOR_HAS_LIFTS` when deactivating one with active lifts |
+| GET / POST / PATCH | `/api/users`, `/api/users/:id` | admin | Kwan | **Built.** POST returns `temporaryPassword` once. 409 `DUPLICATE_EMAIL`, 422 `CONTRACTOR_REQUIRED`, 409 `CANNOT_DEACTIVATE_SELF` / `CANNOT_CHANGE_OWN_ROLE` |
 | GET | `/api/checklist-items` | inspector, admin | Kandha | Active items by section |
 | POST | `/api/inspections` | inspector | Kandha | `{ liftId }` -> new draft |
 | GET | `/api/inspections?liftId=&from=&to=` | inspector, admin | Kandha | History |
@@ -112,7 +121,7 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 | GET | `/api/inspections/:id` | inspector, admin | Kandha | Inspection, answers, defects |
 | PUT | `/api/inspections/:id/results` | inspector | Kandha | Save draft answers |
 | POST | `/api/inspections/:id/submit` | inspector | Kandha | Validate, submit, create defects |
-| GET | `/api/defects?contractorId=&status=&severity=&overdue=&liftId=` | inspector, admin | Si Qi | Filtered list |
+| GET | `/api/defects?contractorId=&liftId=&status=&severity=&overdue=&dueFrom=&dueTo=&q=` | inspector, admin | Si Qi | Filtered list (`dueFrom`/`dueTo` are inclusive YYYY-MM-DD) |
 | GET | `/api/defects/export` | inspector, admin | Si Qi | CSV |
 | GET | `/api/defects/:id` | inspector, admin, contractor (own company) | Si Qi | Detail |
 | GET | `/api/defects/:id/history` | inspector, admin, contractor (own company) | Si Qi | `defect_events` |
@@ -142,7 +151,7 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 | `major` | TBC with EMS (placeholder: 7) |
 | `minor` | TBC with EMS (placeholder: 14) |
 
-The day counts live in `SEVERITY_DUE_DAYS` in `services/defectService.js`, so changing them after the EMS answer is a one-line edit.
+The day counts live in `SEVERITY_DUE_DAYS` in `services/defectService.js`, so changing them after the EMS answer is a one-line edit. The official form says lift contractors clear defects **within 2 weeks**, so 14 days is the likely answer for every severity unless EMS wants shorter deadlines for critical defects.
 
 ### Display IDs
 
@@ -184,7 +193,7 @@ Wave 2 - P1 widening
 
 Wave 3 - P2 and polish (only items EMS confirms)
   ├── Kandha: offline drafts + sync, map link
-  ├── Jerald: scan import (OCR)
+  ├── Jerald: PDF / paper form scan import (OCR) - pre-fills a form the inspector confirms
   ├── Kwan:   contract details, deployment, README
   └── All:    390px check of every page
 ```
@@ -199,14 +208,18 @@ Wave 3 - P2 and polish (only items EMS confirms)
 
 **3. Photo storage.** Supabase Storage (already on Supabase, no extra account) or local disk (simpler, lost on redeploy). Needs `multer` either way.
 
+**4. Scope change from the EMS clarification call (decide before changing code).** Contractors are out of the app, and weekly assignments with carry-forward are in. That empties most of Jerald's contractor slice and changes Si Qi's `TRANSITIONS`. Proposal: Jerald takes F09 (assignments), and the defect statuses drop to `open`, `pending_verification` and `closed`. The tables and the "Working Independently" ownership above stay as they are until the team agrees. Full proposal and per-owner changes: [ems-clarification-call.md](ems-clarification-call.md#code-changes-per-owner-not-done-yet).
+
 ### Open questions for EMS
 
-Each answer moves a feature between P0 and P2. Tick off any the briefing already settled.
+Each answer moves a feature between P0 and P2. Tick off any the briefing already settled. Ask the rest in the EMS WhatsApp group with the lift manager. New questions from the call are in [ems-clarification-call.md](ems-clarification-call.md#questions-still-open).
 
-- [ ] How are due dates set: by severity, or by each contractor's contract? (F02.5, F02.6)
-- [ ] Can we have the official spot-check checklist? (F01.3)
+- [ ] How are due dates set: by severity, or by each contractor's contract? (F02.5, F02.6) - asked on the call, not answered; the official form says "within 2 weeks"
+- [x] Can we have the official spot-check checklist? (F01.3) - yes, it is mandated; found in the EMS Drive and loaded into the seed
 - [ ] Do motor rooms have mobile signal, and do inspectors need to work offline? (F06.5, F06.6)
 - [ ] What is bulk imported: only the lift list, or contractors and past inspections too? Is there a sample Excel file? (F05.1)
-- [ ] Should defects go straight to the lift's contractor, or does an EMS officer assign them? (F02.4)
-- [ ] Are there still paper forms that need scanning in? (F05.7)
-- [ ] Is a typed confirmation enough for contractor sign-off, or must they draw a signature? (F03.7)
+- [x] Should defects go straight to the lift's contractor, or does an EMS officer assign them? (F02.4) - contractors are not in the system, so EMS sends the defects out
+- [ ] Are there still paper forms that need scanning in? (F05.7) - paper is used today, but only until the app replaces it
+- [x] ~~Is a typed confirmation enough for contractor sign-off, or must they draw a signature? (F03.7)~~ - moot, contractors do not sign in the app
+- [x] Do contractors use the system? - no, EMS staff only (but the 12b owner's June deck has them acknowledging and signing off in the app - confirm with Daniel)
+- [ ] Questions about the official form's other fields (servicing date, signatures, ARD and EBOPS replacement date, town council): see [ems-drive-review.md](ems-drive-review.md#questions-for-daniel-ems-whatsapp-group)

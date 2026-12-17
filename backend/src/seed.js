@@ -2,17 +2,19 @@
 // part without waiting for anyone else's screens:
 //   npm run db:seed
 //
-// - 3 contractors, 8 lifts, the 25-item checklist
+// - 3 contractors, 8 lifts, the official EMS 25-item checklist
 // - demo logins: an admin, an inspector, and one contractor user per company
 // - 6 submitted inspections, each with one defect - one defect in every status, two of them overdue
 //
-// Safe to run more than once: rows that already exist are left alone, and the demo
-// inspections are only created if none exist yet. Run it AFTER npm run db:migrate.
-// The database is shared, so one person runs it and shares the printed passwords privately.
+// Safe to run more than once: contractors, lifts and users that already exist are left alone,
+// and the demo inspections are only created if none exist yet. Checklist items are kept in step
+// with CHECKLIST below, and any item not on it is retired (isActive = false, never deleted).
+// Run it AFTER npm run db:migrate. The database is shared, so one person runs it and shares
+// the printed passwords privately.
 //
-// All names, addresses and companies are made up. The checklist is a PLACEHOLDER until
-// EMS sends their official spot-check form (open question in design/feature-dependencies.md).
+// All names, addresses and companies are made up. The checklist is the real EMS form.
 require('dotenv').config()
+const { Op } = require('sequelize')
 const sequelize = require('./config')
 const {
   Contractor, Lift, ChecklistItem, User, Inspection, InspectionResult,
@@ -41,44 +43,50 @@ const LIFTS = [
   ['LIFT-0703', '120', 'Bukit Batok Central', 'Bukit Batok', '650120', 2],
 ]
 
-// PLACEHOLDER checklist - 25 items in 3 sections, replace with the official EMS form.
+// The official EMS "Spot-Check on Lift Company Servicing" A4 form (EMS Drive: EM Services Data >
+// "EM Problem Statement - Digitising Lift Servicing.pdf", pages 4-5). Codes are the section
+// letter and item number printed on the form, so an inspector can match them to the paper.
+// Wording follows the form; "&" is written as "and". Abbreviations are the trade terms on the form:
+// COB = car operating board, CPI = car position indicator, HPI = hall position indicator,
+// ARD = automatic rescue device, EBOPS = emergency battery-operated power supply.
+// Keep frontend/src/prototype/inspectionRecords.js CHECKLIST_ROWS identical to this list.
 const CHECKLIST = [
-  ['Motor room', 'MR-01', 'Machine and motor run without abnormal noise or vibration'],
-  ['Motor room', 'MR-02', 'Brake operates correctly and brake linings are not worn'],
-  ['Motor room', 'MR-03', 'Controller panel is closed, labelled and free of burn marks'],
-  ['Motor room', 'MR-04', 'Overspeed governor and its seal are intact'],
-  ['Motor room', 'MR-05', 'Suspension ropes show no broken wires or excessive wear'],
-  ['Motor room', 'MR-06', 'Motor room lighting and ventilation are working'],
-  ['Motor room', 'MR-07', 'Rescue device and instructions are in place'],
-  ['Motor room', 'MR-08', 'Motor room door is locked and warning signage is displayed'],
-  ['Lift car', 'LC-01', 'Car doors open and close smoothly'],
-  ['Lift car', 'LC-02', 'Door safety edge or sensor reopens the doors'],
-  ['Lift car', 'LC-03', 'All car buttons respond and light up'],
-  ['Lift car', 'LC-04', 'Alarm bell and intercom reach the help line'],
-  ['Lift car', 'LC-05', 'Emergency light works when power is cut'],
-  ['Lift car', 'LC-06', 'Car stops level with each landing'],
-  ['Lift car', 'LC-07', 'Car ventilation fan is working'],
-  ['Lift car', 'LC-08', 'Car lighting and floor indicator are working'],
-  ['Lift car', 'LC-09', 'Lift licence and capacity notice are displayed'],
-  ['Hoistway and pit', 'HP-01', 'Landing doors close fully and cannot be opened without the car'],
-  ['Hoistway and pit', 'HP-02', 'Landing door locks engage correctly'],
-  ['Hoistway and pit', 'HP-03', 'Landing call buttons and indicators work at every floor'],
-  ['Hoistway and pit', 'HP-04', 'Pit is dry and free of rubbish'],
-  ['Hoistway and pit', 'HP-05', 'Buffers are in place and undamaged'],
-  ['Hoistway and pit', 'HP-06', 'Pit stop switch cuts power to the lift'],
-  ['Hoistway and pit', 'HP-07', 'Pit lighting is working'],
-  ['Hoistway and pit', 'HP-08', 'Counterweight guard is in place'],
+  ['Motor room', 'A1', 'Motor room cleanliness - any debris?'],
+  ['Motor room', 'A2', 'Cleanliness of traction machine - any leakage?'],
+  ['Motor room', 'A3', 'Controller contactors and relays - any humming?'],
+  ['Motor room', 'A4', 'Bearings - any abnormal noise?'],
+  ['Motor room', 'A5', 'Wire ropes (main rope and governor rope) and sheaves - any wear or red dust?'],
+  ['Motor room', 'A6', 'Brake drum and lining - sign of wearing off? Oily?'],
+  ['Motor room', 'A7', 'Governor machine - any abnormal noise?'],
+  ['Motor room', 'A8', 'Anti-crime device - functioning?'],
+  ['Motor room', 'A9', 'ARD and EBOPS - functioning? Replacement date?'],
+  ['Lift car', 'B1', 'COB buttons and CPI - functioning?'],
+  ['Lift car', 'B2', 'Car fan and grille - any abnormalities?'],
+  ['Lift car', 'B3', 'Car lights and diffuser - lighted up and clear?'],
+  ['Lift car', 'B4', 'Car door operation - any noise?'],
+  ['Lift car', 'B5', 'Door side gaps - less than 10 mm?'],
+  ['Lift car', 'B6', 'Sill to sill clearance - less than 35 mm?'],
+  ['Lift car', 'B7', 'Safety edge and sensor - functioning?'],
+  ['Lift car', 'B8', 'Travelling - any jerkiness?'],
+  ['Hoistway and lift pit', 'C1', 'Hall buttons and HPI - functioning?'],
+  ['Hoistway and lift pit', 'C2', 'All landing door locks adjustment - any noise?'],
+  ['Hoistway and lift pit', 'C3', 'All landing door shoes, tracks and eccentric rollers clearance - any sign of wear and tear?'],
+  ['Hoistway and lift pit', 'C4', 'All landing door self-closing devices - self-closing?'],
+  ['Hoistway and lift pit', 'C5', 'Levelling at each landing - level?'],
+  ['Hoistway and lift pit', 'C6', 'Car top safety and cleanliness - any safety netting?'],
+  ['Hoistway and lift pit', 'C7', 'All safety switches - functioning?'],
+  ['Hoistway and lift pit', 'C8', 'Lift pit cleanliness - any debris?'],
 ]
 
 // One demo defect per status, so every screen has something to show.
 // [lift index, checklist code, severity, status, description, daysAgo]
 const DEMO_DEFECTS = [
-  [0, 'LC-02', 'major', 'open', 'Door sensor does not reopen the doors', 1],
-  [3, 'MR-06', 'minor', 'acknowledged', 'Motor room fluorescent light flickering', 2],
-  [1, 'LC-05', 'critical', 'in_progress', 'Emergency light does not come on during power cut', 3],   // overdue
-  [4, 'HP-04', 'minor', 'pending_verification', 'Water pooling in the pit', 6],
-  [6, 'LC-06', 'major', 'closed', 'Car stops about 3 cm below level 5', 12],
-  [2, 'MR-02', 'critical', 'open', 'Brake lining worn past the limit', 5],   // overdue: critical is due after 1 day
+  [0, 'B7', 'major', 'open', 'Door sensor does not reopen the doors', 1],
+  [3, 'A1', 'minor', 'acknowledged', 'Rubbish and old parts left in the motor room', 2],
+  [1, 'A9', 'critical', 'in_progress', 'ARD does not bring the car to the nearest floor during a power cut', 3],   // overdue
+  [4, 'C8', 'minor', 'pending_verification', 'Water and rubbish in the lift pit', 6],
+  [6, 'C5', 'major', 'closed', 'Car stops about 3 cm below level 5', 12],
+  [2, 'A6', 'critical', 'open', 'Brake lining worn past the limit', 5],   // overdue: critical is due after 1 day
 ]
 
 function daysAgo(days) {
@@ -101,14 +109,29 @@ async function seedReferenceData() {
     lifts.push(row)
   }
 
+  const { items, retired } = await seedChecklist()
+
+  console.log(`Contractors: ${contractors.length}, lifts: ${lifts.length}, checklist items: ${Object.keys(items).length}` +
+    (retired ? ` (${retired} old items retired)` : ''))
+  return { contractors, lifts, items }
+}
+
+// Makes checklist_items match CHECKLIST: creates missing items, brings wording, section and order
+// up to date, and retires every other item (for example the old MR-/LC-/HP- placeholder list).
+// Retired rows are kept, not deleted, because past inspection results still point at them.
+async function seedChecklist() {
   const items = {}
   for (const [i, [section, code, description]] of CHECKLIST.entries()) {
-    const [row] = await ChecklistItem.findOrCreate({ where: { code }, defaults: { section, code, description, sortOrder: i + 1 } })
+    const values = { section, description, sortOrder: i + 1, isActive: true }
+    const [row] = await ChecklistItem.findOrCreate({ where: { code }, defaults: { code, ...values } })
+    await row.update(values)   // no-op when nothing changed
     items[code] = row
   }
-
-  console.log(`Contractors: ${contractors.length}, lifts: ${lifts.length}, checklist items: ${Object.keys(items).length}`)
-  return { contractors, lifts, items }
+  const [retired] = await ChecklistItem.update(
+    { isActive: false },
+    { where: { code: { [Op.notIn]: CHECKLIST.map(([, code]) => code) }, isActive: true } },
+  )
+  return { items, retired }
 }
 
 async function seedUsers(contractors) {
@@ -222,4 +245,4 @@ if (require.main === module) {
     .finally(() => sequelize.close())
 }
 
-module.exports = { CHECKLIST, CONTRACTORS, LIFTS, DEMO_DEFECTS }
+module.exports = { CHECKLIST, CONTRACTORS, LIFTS, DEMO_DEFECTS, seedChecklist }

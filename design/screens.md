@@ -2,6 +2,8 @@
 
 **Lift Spot-Check V2 (EMS problem statement 12b)**
 
+> **Change pending:** after the EMS clarification call the contractor Inbox is removed and an **Assignments** page (inspector home and team lead view) takes its slot, so the count stays at 8 plus login. Proposed page list: [ems-clarification-call.md](ems-clarification-call.md#pages-after-the-change). The map and wireframes below show the current build until the team agrees.
+
 8 pages plus login, against about 13 in Prototype 2 - this is our answer to "fewer pages". Wireframes are drawn at phone width (390px) because the inspector and contractor use phones; admin pages also work on desktop.
 
 > Preview in VS Code with `Ctrl+Shift+V` (needs the *Markdown Preview Mermaid Support* extension recommended in `.vscode/extensions.json`). No extension? Open the image version: [images/navigation-map.png](images/navigation-map.png).

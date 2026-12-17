@@ -2,6 +2,10 @@
 
 Lift Spot-Check V2 for EM Services (problem statement 12b): a mobile-first app where inspectors run lift spot-checks, defects go straight to the responsible lift company, and contractors fix and sign them off before an inspector closes them.
 
+## Progress
+
+Track the project on the **[kanban board](https://github.com/users/Neutropils/projects/1)**. Each feature area (F01-F09) is an issue with its subfeatures as a checklist, assigned to its owner. Cards move from Todo to In Progress to In Review to Done. Put `Closes #<issue>` in a PR description and its card moves to Done when the PR is merged.
+
 ## Task Allocation
 
 Each member owns one end-to-end slice (tables, API, pages, tests). Full breakdown, dependencies and build order: [design/feature-dependencies.md](design/feature-dependencies.md).
@@ -67,6 +71,37 @@ npm run dev
 ```
 
 The frontend proxies `/api/*` to the backend, so no extra config is needed in development.
+
+### Prototype mode (no backend needed)
+
+By default the frontend runs in prototype mode: every API call is answered in the browser with demo
+data (`frontend/src/prototype/`), so `cd frontend && npm run dev` is enough to click through the app.
+Set `VITE_PROTOTYPE=false` in `frontend/.env` to use the real backend instead.
+
+Demo accounts (also one tap each on the login page):
+
+| Role | Email | Name | Lands on |
+|------|-------|------|----------|
+| Inspector | `inspector@demo.ems` | Ivy Tan | Lifts |
+| Contractor (Apex Lifts) | `contractor@demo.ems` | Marcus Lim | Inbox |
+| Admin | `admin@demo.ems` | Aisha Rahman | Overview |
+
+All three use the password `Demo@1234`. These accounts are made up and exist only in prototype mode -
+they are not real credentials and do not work against the backend. Logins for the shared database are
+different (see Test below) and are never written down in this repo.
+
+To show the login error states, sign in with:
+
+| To show | Email | Password |
+|---------|-------|----------|
+| Wrong password | `inspector@demo.ems` | anything else |
+| Deactivated account | `disabled@demo.ems` | `Demo@1234` |
+| No connection | `offline@demo.ems` | `Demo@1234` |
+| Server error | `error@demo.ems` | `Demo@1234` |
+
+Once signed in, the dashed "Prototype" bar at the bottom of the Lifts, Admin, Overview and Defects
+pages switches that page between demo data, empty, offline and server error. Anything added or
+imported in prototype mode is kept in memory and resets when the page is reloaded.
 
 ### Test
 

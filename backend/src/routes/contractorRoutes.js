@@ -1,14 +1,11 @@
 // Owner: Kwan - contractor register (F04.2, F04.4)
-// Each route is a placeholder until replaced with a controller function.
 const router = require('express').Router()
 const { authenticate, authorise } = require('../middleware')
-const { notImplemented } = require('../utils')
+const controller = require('../controllers/contractorController')
 
-const todo = notImplemented('Kwan')
-
-router.get('/', authenticate, authorise('inspector', 'admin'), todo)
-router.get('/:id', authenticate, authorise('inspector', 'admin'), todo)        // contractor + its lifts
-router.post('/', authenticate, authorise('admin'), todo)
-router.patch('/:id', authenticate, authorise('admin'), todo)
+router.get('/', authenticate, authorise('inspector', 'admin'), controller.listContractors)
+router.get('/:id', authenticate, authorise('inspector', 'admin'), controller.getContractor)       // contractor + its lifts
+router.post('/', authenticate, authorise('admin'), controller.createContractor)
+router.patch('/:id', authenticate, authorise('admin'), controller.updateContractor)              // isActive false refused while it has active lifts
 
 module.exports = router

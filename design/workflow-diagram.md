@@ -2,6 +2,8 @@
 
 **Lift Spot-Check V2 (EMS problem statement 12b)**
 
+> **Change pending:** EMS confirmed that contractors will not use the system, and asked for weekly assignments with carry-forward. The diagrams below are the **current code contract** until the team agrees on the replacement. The proposed defect lifecycle and assignment flow are in [ems-clarification-call.md](ems-clarification-call.md#proposed-defect-workflow).
+
 How one spot-check becomes a closed defect, and which teammate owns each step. Each colour is one person's slice, so every arrow between two colours is an API two people must agree on before coding.
 
 > Open this file with **Markdown: Open Preview** (`Ctrl+Shift+V`) in VS Code. The diagrams need the *Markdown Preview Mermaid Support* extension - VS Code offers it automatically because it is listed in `.vscode/extensions.json`. GitHub renders them without any extension. Image versions: [images/workflow.png](images/workflow.png), [images/defect-status.png](images/defect-status.png).
