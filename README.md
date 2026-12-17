@@ -2,6 +2,10 @@
 
 Lift Spot-Check V2 for EM Services (problem statement 12b): a mobile-first app where inspectors run lift spot-checks, defects go straight to the responsible lift company, and contractors fix and sign them off before an inspector closes them.
 
+## Progress
+
+Track the project on the **[kanban board](https://github.com/users/Neutropils/projects/1)**. Each feature area (F01-F09) is an issue with its subfeatures as a checklist, assigned to its owner. Cards move from Todo to In Progress to In Review to Done. Put `Closes #<issue>` in a PR description and its card moves to Done when the PR is merged.
+
 ## Task Allocation
 
 Each member owns one end-to-end slice (tables, API, pages, tests). Full breakdown, dependencies and build order: [design/feature-dependencies.md](design/feature-dependencies.md).
