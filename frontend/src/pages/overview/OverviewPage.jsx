@@ -8,6 +8,7 @@ import PageHero, { CARD, PageShell } from '@/components/PageHero'
 import { EmptyState, ErrorState } from '@/components/StateViews'
 import { OfflineBanner, OfflineState, useOfflineLoad } from '@/components/OfflineMode'
 import { initials } from '@/pages/defects/defectDisplay'
+import DueList from './DueList'
 import DemoScenarioBar, { useScenario } from '@/prototype/DemoScenarioBar'
 
 // Owner: Si Qi
@@ -31,10 +32,10 @@ function greeting(hour = new Date().getHours()) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-// One-line summary under the title, so the admin knows what to do first.
+// Spoken summary for screen readers. On screen, the bars in the company list show the same thing.
 function headline(data) {
   if (!data) return 'Defects across every lift company'
-  const behind = data.byContractor.filter((c) => c.overdue > 0).sort((a, b) => b.overdue - a.overdue)
+  const behind = data.byContractor.filter((c) => c.overdue > 0).sort((a, b) => b.overdue - a.overdue || b.open - a.open)   // same order as the company list
   if (data.overdue > 0 && behind.length > 0) {
     return `${data.overdue} overdue across ${plural(behind.length, 'contractor')} - ${behind[0].name} needs chasing first.`
   }
@@ -96,9 +97,21 @@ export function statusBreakdown(byStatus) {
   return STATUS_PARTS.filter(([key]) => byStatus[key] > 0).map(([key, label]) => `${byStatus[key]} ${label}`).join(' · ')
 }
 
+// Length = open defects, compared with the company that has the most. Red part = overdue.
+// Decorative: the row already gives both numbers as text.
+function OpenBar({ open, overdue, max }) {
+  if (open === 0) return null
+  return (
+    <span data-testid="open-bar" className="flex h-2 min-w-2 gap-0.5" style={{ width: `${(open / max) * 100}%` }} aria-hidden="true">
+      {overdue > 0 && <span className="rounded-l-sm bg-destructive last:rounded-r" style={{ flexGrow: overdue }} />}
+      {open > overdue && <span className="rounded-r bg-primary first:rounded-l-sm dark:bg-[#3E9799]" style={{ flexGrow: open - overdue }} />}
+    </span>
+  )
+}
+
 // One company: name, open count and overdue count. Tap it to see the split by status,
 // each linking to that company's defects in that status.
-function ContractorRow({ c }) {
+function ContractorRow({ c, max }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   return (
@@ -121,7 +134,10 @@ function ContractorRow({ c }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block break-words text-base font-semibold leading-snug text-foreground">{c.name}</span>
-          <span className="block text-xs text-muted-foreground">{c.open} open</span>
+          <span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 sm:max-w-md"><OpenBar open={c.open} overdue={c.overdue} max={max} /></span>
+            <span className="w-12 flex-shrink-0 tabular-nums">{c.open} open</span>
+          </span>
         </span>
         <span
           className={cn(
@@ -181,6 +197,8 @@ export default function OverviewPage() {
   // Who needs chasing first: most overdue, then biggest backlog
   const contractors = data ? [...data.byContractor].sort((a, b) => b.overdue - a.overdue || b.open - a.open) : []
 
+  const mostOpen = Math.max(1, ...contractors.map((c) => c.open))
+
   const firstName = user?.name?.split(' ')[0]
 
   return (
@@ -202,7 +220,7 @@ export default function OverviewPage() {
           </label>
         }
       >
-        <p aria-live="polite">{state.status === 'ready' ? headline(data) : 'Defects across every lift company'}</p>
+        <p aria-live="polite" className="sr-only">{state.status === 'ready' ? headline(data) : 'Defects across every lift company'}</p>
       </PageHero>
 
       {state.savedAt && <OfflineBanner savedAt={state.savedAt} what="counts" onRetry={load} retrying={state.retrying} />}
@@ -226,11 +244,12 @@ export default function OverviewPage() {
             )}
           </section>
 
+          {state.status === 'ready' && !nothingOpen && <DueList />}
+
           <section aria-labelledby="contractors" className={cn(CARD, 'p-2')}>
             <div className="flex items-end gap-3 border-b border-border/70 px-3 pb-2.5 pt-2">
               <div className="min-w-0 flex-1">
-                <h2 id="contractors" className="text-base font-semibold text-foreground">Needs attention</h2>
-                <p className="text-xs text-muted-foreground">Most overdue first · tap a company to see its defects by status</p>
+                <h2 id="contractors" className="text-base font-semibold text-foreground">Companies</h2>
               </div>
             </div>
 
@@ -256,7 +275,7 @@ export default function OverviewPage() {
               />
             ) : (
               <ul className="divide-y divide-border/70">
-                {contractors.map((c) => <ContractorRow key={c.contractorId} c={c} />)}
+                {contractors.map((c) => <ContractorRow key={c.contractorId} c={c} max={mostOpen} />)}
               </ul>
             )}
           </section>

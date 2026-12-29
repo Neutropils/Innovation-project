@@ -56,6 +56,9 @@ const INSPECTORS = [{ id: 1, name: 'Ivy Tan' }, { id: 4, name: 'Darren Ong' }]
 export const DEFECT_ITEM = {
   88: 'B7', 81: 'A6', 79: 'B3', 74: 'C3', 72: 'B1', 70: 'C5', 66: 'C6',
   63: 'A3', 60: 'A9', 57: 'B2', 52: 'A7', 49: 'B7', 45: 'C8', 41: 'A5',
+  38: 'B7', 35: 'A9', 33: 'A6', 30: 'B7', 39: 'C5', 34: 'B8',
+  97: 'C1', 96: 'B8', 95: 'C2', 94: 'A2', 93: 'B1', 92: 'C8', 91: 'A8',
+  47: 'A1', 46: 'B1', 44: 'B6', 43: 'C8', 42: 'B3', 40: 'A4', 37: 'C4', 36: 'A3', 32: 'C6', 31: 'B5', 28: 'B4', 26: 'A5', 25: 'B1',
 }
 // Lifts that get routine all-pass checks (LIFT-0903 has never been inspected in the register)
 const ROUTINE_LIFTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]
