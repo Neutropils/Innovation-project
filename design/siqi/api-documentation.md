@@ -12,7 +12,7 @@ A defect object, as every endpoint below returns it:
   "code": "DEF-000088",
   "inspectionId": 40,
   "inspectionCode": "INS-000040",
-  "checklistItem": { "code": "LC-02", "section": "Lift car", "text": "Door safety edge or sensor reopens the doors" },
+  "checklistItem": { "code": "B7", "section": "Lift car", "text": "Safety edge and sensor - functioning?" },
   "raisedBy": { "id": 1, "name": "Ivy Tan" },
   "liftId": 1,
   "liftCode": "LIFT-0427",
@@ -26,11 +26,12 @@ A defect object, as every endpoint below returns it:
   "contractorName": "Apex Lifts",
   "dueDate": "2026-11-25",
   "overdue": false,
-  "createdAt": "2026-11-18"
+  "createdAt": "2026-11-18",
+  "closedAt": null
 }
 ```
 
-`inspectionCode`, `checklistItem` and `raisedBy` say where the defect came from. The prototype returns them; the backend detail endpoint does not yet.
+`inspectionCode`, `checklistItem` and `raisedBy` say where the defect came from. The prototype returns them; the backend detail endpoint does not yet. `closedAt` is `null` until the defect is closed; the backend already returns it.
 
 Statuses: `open`, `acknowledged`, `in_progress`, `pending_verification`, `closed`. Severities: `critical`, `major`, `minor`.
 
@@ -48,7 +49,8 @@ Statuses: `open`, `acknowledged`, `in_progress`, `pending_verification`, `closed
 { "success": true, "data": [ { "id": 88, "code": "DEF-000088", "...": "..." } ] }
 ```
 **Error Codes:** `401` not logged in, `403 FORBIDDEN` contractor or member.
-**Backend:** not built (prototype only).
+**Used by:** the Defects list, the Lift X-ray (no filters) and "Fix first" on the Overview (`status=active`).
+**Backend:** not built (prototype only). When it is built, each defect must include `checklistItem.code`, `createdAt` and `closedAt`, or the X-ray cannot place faults or spot repeats.
 
 ## Export defects (F05.4, F05.6)
 
@@ -58,8 +60,8 @@ Statuses: `open`, `acknowledged`, `in_progress`, `pending_verification`, `closed
 **Request Body:** none
 **Response:** `200`, `text/csv`:
 ```
-Defect,Lift,Location,Item,Severity,Status,Contractor,Due date,Overdue
-"DEF-000088","LIFT-0427","Blk 512 Lift A","Door sensor not responding","major","open","Apex Lifts","2026-11-25","no"
+Defect,Lift,Location,Item,Checklist item,Inspection,Severity,Status,Contractor,Due date,Overdue
+"DEF-000088","LIFT-0427","Blk 512 Lift A","Door sensor not responding","B7 Safety edge and sensor - functioning?","INS-000040","major","open","Apex Lifts","2026-11-25","no"
 ```
 **Error Codes:** `401`, `403 FORBIDDEN`.
 **Backend:** not built (prototype only).

@@ -82,11 +82,44 @@ Actors: **Inspector** (EMS staff on site), **EMS admin** (EMS officer, the `admi
 **Actor:** EMS admin (the Overview is their home page)
 **Trigger:** Signs in, or picks a period (this week, this month, last 30 days, all time).
 **Main Flow:**
-1. A headline says what to do first, e.g. "3 overdue across 2 contractors - Apex Lifts needs chasing first."
-2. Four counts: Overdue, To verify, Open defects, Inspections submitted in the period.
-3. "Needs attention" lists each company, most overdue first, with its open and overdue counts and a status breakdown ("2 new · 1 in progress · 1 to verify").
-4. Every count and company links to the Defects page with the matching filter.
+1. Four counts: Overdue, To verify, Open defects, Inspections submitted in the period.
+2. "Companies" lists each company, most overdue first. A bar compares open defects, with the overdue part in red. Tapping a company shows its status breakdown ("2 new · 1 in progress · 1 to verify").
+3. The defect counts, and each status inside a company, link to the Defects page with the matching filter. Inspections links to the inspection history.
 
 **Alternative/Edge-Case Flows:**
+- Screen readers hear a one-line summary of who to chase first.
 - Nothing open: "All clear".
 - Offline: the last counts are shown with an offline banner.
+
+## Use Case 7 - See where a lift keeps failing (F02.8, F02.9, F02.10)
+
+**Actor:** EMS admin or Inspector
+**Trigger:** Opens Defects and chooses Lift X-ray, or taps a defect in "Fix first" on the Overview.
+**Main Flow:**
+1. The user finds a lift by typing its code, block, company or part ("apex brake"), or by choosing a company, then taps its card. The lift with the worst repeat fault is open to start with.
+2. The headline says what matters most, e.g. "Door sensor: broken again after 2 repairs".
+3. The drawing has a numbered pin on each broken part. "Broken now" lists the same numbers with severity and due date.
+4. Opening a row, or tapping its pin, shows that part's story: failed, fixed, failed again, with dates.
+5. "Open DEF-..." goes to the full record.
+6. Parts that were fixed and have not failed again are listed under "Fixed before": the newest 3, then "Show all".
+
+**Alternative/Edge-Case Flows:**
+- No lift matches the search: "No lifts match", with Show all lifts.
+- Nothing is open on the lift: the list says so and shows what was fixed.
+- The checklist item is not on the drawing (a retired item): it is in the list, with a note.
+- Switching to List keeps the search and filters.
+- Offline: the last saved defects are shown with an offline banner.
+
+## Use Case 8 - See what is about to go overdue (F02.9, F08.1, F08.2)
+
+**Actor:** EMS admin
+**Trigger:** Opens the Overview.
+**Main Flow:**
+1. "Fix first" shows open defects in three lists, most urgent first: Overdue, Due in the next 7 days, Due later.
+2. Each row gives the part, lift, lift company and when it is due, e.g. "3 days overdue".
+3. Tapping a row opens that lift on the X-ray with the defect open.
+
+**Alternative/Edge-Case Flows:**
+- More than 4 in a list: the 4 most urgent show, and "See all" opens the rest on the Defects page.
+- A list with nothing in it says so.
+- Nothing open, or it can't load: this section is hidden and the rest of the Overview still works.

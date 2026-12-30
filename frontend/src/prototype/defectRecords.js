@@ -116,11 +116,14 @@ function buildHistory(d) {
 
   // Spread the steps over the days since the defect was raised, in order and never in the future
   const start = startOf(d.createdAt)
-  const span = Math.max(0, Math.floor((Date.now() - start.getTime()) / 86400000))
+  // A closed defect's last step (the approval) falls on the day it was closed
+  const end = d.closedAt ? startOf(d.closedAt).getTime() : Date.now()
+  const span = Math.max(0, Math.floor((end - start.getTime()) / 86400000))
+  const gaps = d.closedAt ? steps.length - 1 : steps.length
   const latest = Date.now() - 5 * 60 * 1000
   return steps.map((s, i) => {
     const t = new Date(start)
-    t.setDate(t.getDate() + Math.floor((span * i) / steps.length))
+    t.setDate(t.getDate() + Math.floor((span * i) / gaps))
     t.setHours(10 + (i % 8), 30, 0, 0)
     const time = Math.min(t.getTime(), latest - (steps.length - i) * 60 * 1000)
     return {
@@ -175,6 +178,7 @@ export function createDefectsFromInspection(inspection, { lift, contractor, insp
       contractorName: contractor.name,
       createdAt: dayIso(0),
       dueDate: dayIso(SEVERITY_DUE_DAYS[r.severity]),
+      closedAt: null,
       inspectionId: inspection.id,
       inspectionCode: `INS-${String(inspection.id).padStart(6, '0')}`,
       inspectionResultId: r.id,

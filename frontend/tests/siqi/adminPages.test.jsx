@@ -166,6 +166,15 @@ describe('Defects', () => {
     expect(within(apex).getByRole('link', { name: /DEF-000088/ })).toHaveAttribute('href', '/defects/88')
   })
 
+  it('lists closed defects after the ones that need action', async () => {
+    serveDemoData()
+    renderAt('/defects')
+    const apex = await screen.findByRole('region', { name: 'Apex Lifts' })
+    const closed = within(apex).getAllByRole('link').map((a) => /Closed/.test(a.textContent))
+    expect(closed).toContain(true)
+    expect(closed).toEqual([...closed].sort((a, b) => a - b))
+  })
+
   it('filters by severity from the dropdown', async () => {
     serveDemoData()
     renderAt('/defects')
@@ -255,8 +264,33 @@ describe('Overview summary', () => {
     const counts = overview('month')
     const worst = [...counts.byContractor].sort((a, b) => b.overdue - a.overdue || b.open - a.open)[0]
     expect(await screen.findByText(new RegExp(`${worst.name} needs chasing first`))).toBeInTheDocument()
-    const list = screen.getByRole('region', { name: 'Needs attention' })
+    const list = screen.getByRole('region', { name: 'Companies' })
     expect(within(list).getAllByRole('button')[0]).toHaveTextContent(worst.name)
+  })
+})
+
+describe('Company bars on the Overview', () => {
+  it('scales each bar to the company with the most open defects, with the overdue part in red', async () => {
+    const company = (contractorId, name, open, overdue) => ({ contractorId, name, open, overdue, byStatus: {} })
+    const counts = { ...EMPTY_OVERVIEW('month'), open: 9, overdue: 2, byContractor: [company(1, 'Apex Lifts', 3, 2), company(2, 'Orion Lift Services', 6, 0), company(3, 'Summit Elevators', 0, 0)] }
+    api.get.mockImplementation((url) => ok(url === '/overview' ? counts : []))
+    renderAt('/overview')
+    const row = async (name) => within(await screen.findByRole('button', { name: new RegExp(name) }))
+    const apex = (await row('Apex Lifts')).getByTestId('open-bar')
+    expect(apex).toHaveStyle({ width: '50%' })
+    expect([...apex.children].map((s) => s.style.flexGrow)).toEqual(['2', '1'])
+    expect((await row('Orion Lift Services')).getByTestId('open-bar').children).toHaveLength(1)
+    expect((await row('Summit Elevators')).queryByTestId('open-bar')).not.toBeInTheDocument()
+  })
+})
+
+describe('Overview headline', () => {
+  it('names the company at the top of the list when two have the same number overdue', async () => {
+    const company = (contractorId, name, open) => ({ contractorId, name, open, overdue: 2, byStatus: {} })
+    const counts = { ...EMPTY_OVERVIEW('month'), open: 9, overdue: 4, byContractor: [company(1, 'Apex Lifts', 3), company(2, 'Orion Lift Services', 6)] }
+    api.get.mockImplementation((url) => ok(url === '/overview' ? counts : []))
+    renderAt('/overview')
+    expect(await screen.findByText(/Orion Lift Services needs chasing first/)).toBeInTheDocument()
   })
 })
 
@@ -382,7 +416,7 @@ describe('Contractor overview by status (F08.3)', () => {
   it('keeps each company to one row, and shows its defects by status when tapped', async () => {
     serveDemoData()
     renderAt('/overview')
-    const list = await screen.findByRole('region', { name: 'Needs attention' })
+    const list = await screen.findByRole('region', { name: 'Companies' })
     const apex = overview('month').byContractor.find((c) => c.name === 'Apex Lifts')
     const row = await within(list).findByRole('button', { name: /Apex Lifts/ })
     expect(row).toHaveTextContent(`${apex.open} open`)
@@ -413,7 +447,8 @@ describe('Where each defect came from', () => {
   })
 
   it('finds defects by checklist code, and exports the checklist item and inspection', () => {
-    expect(queryDefects({ q: 'B7' }).map((d) => d.id).sort()).toEqual([49, 88])
+    // 30 and 38 are the earlier door sensor failures behind the repeat fault on LIFT-0427
+    expect(queryDefects({ q: 'B7' }).map((d) => d.id).sort()).toEqual([30, 38, 49, 88])
     const [header, first] = defectsCsv({ q: 'DEF-000088' }).split('\n')
     expect(header).toContain('Checklist item,Inspection')
     expect(first).toContain('B7 Safety edge and sensor - functioning?')

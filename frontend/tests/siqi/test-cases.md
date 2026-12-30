@@ -31,7 +31,7 @@
 | 27 | adminPages.test.jsx | Multi-word search ("apex door") | Every result matches all words across lift, item and contractor |
 | 28 | adminPages.test.jsx | Search with no results, then Clear search | "No results for ..." state, then the full list |
 | 29 | adminPages.test.jsx | Search while offline | Searches the saved list under the offline banner |
-| 30 | adminPages.test.jsx | Overview summary line and "Needs attention" order | Headline names the most overdue contractor; that contractor is listed first |
+| 30 | adminPages.test.jsx | Overview summary (screen readers) and "Companies" order | Summary names the most overdue contractor; that contractor is listed first |
 | 31 | adminPages.test.jsx | Signing out through the profile menu | Sign out is hidden until the profile menu opens; choosing it clears the session |
 | 32 | adminPages.test.jsx | Filters panel | Starts collapsed; the Filters button expands it to show the dropdowns |
 | 33 | adminPages.test.jsx | Active filters while collapsed | Filters button shows the count; each filter is a chip that removes itself |
@@ -66,10 +66,38 @@
 | 62 | prototypeLoop.test.js | Inspection summary vs history | All-time count equals the submitted history list |
 | 63 | prototypeLoop.test.js | Contractor overview by status (F08.3) | Each company's status counts add up to its open count |
 | 64 | prototypeLoop.test.js | Status breakdown text | "2 new · 1 in progress · 1 to verify"; empty when nothing is open |
-| 65 | adminPages.test.jsx | "Needs attention" row (F08.3) | One line per company with open and overdue counts; tapping shows New / Acknowledged / In progress / To verify, each linking to that filtered list, plus "View their defects"; tapping again hides it |
+| 65 | adminPages.test.jsx | "Companies" row (F08.3) | One line per company with open and overdue counts; tapping shows New / Acknowledged / In progress / To verify, each linking to that filtered list, plus "View their defects"; tapping again hides it |
 | 66 | defectRecord.test.jsx | Tapping a history entry | Note and details appear only after tapping (raised: inspection, checklist item, assigned company; sign-off: 2 photos, confirmation) and hide again |
 | 67 | defectRecord.test.jsx | Defect whose repair was rejected | Summary says "1 rejected repair"; the entry shows the reason |
 | 68 | defectRecord.test.jsx | Defect page details | Checklist item, inspection link, raiser, location and due rule hidden until Show details; Hide details hides them |
 | 69 | defectRecord.test.jsx | Prototype history data | Matches each status; defect 49 includes a rejection loop; entries in time order, none in the future |
 | 70 | adminPages.test.jsx | Defect list row | Shows the failed checklist item, its section and "from INS-..." |
 | 71 | adminPages.test.jsx | Search and export by checklist | Searching "B7" finds its defects; CSV has Checklist item and Inspection columns |
+| 72 | adminPages.test.jsx | Order inside a company group | Closed defects come after the ones that need action |
+| 73 | liftXray.test.jsx | Drawing positions | Every one of the 25 checklist items has a place on the drawing |
+| 74 | liftXray.test.jsx | Repeat rule | A failure counts as a repeat only if the earlier one was fixed; two open defects or different items do not count |
+| 75 | liftXray.test.jsx | Part history | Only that part's failures |
+| 76 | liftXray.test.jsx | Old history | Kept, however old, and counted in repeats |
+| 77 | liftXray.test.jsx | Defect approved a moment ago, no fix date yet | Counted as fixed today |
+| 78 | liftXray.test.jsx | Backend timestamps | Read as the local calendar day |
+| 79 | liftXray.test.jsx | Checklist code not on the drawing, or missing | Defect is still listed |
+| 80 | liftXray.test.jsx | Lift order and company counts | Worst repeat fault first; companies count lifts, not defects |
+| 81 | liftXray.test.jsx | Search by the part name on screen ("orion backup power") | Finds that company's ARD defects |
+| 82 | liftXray.test.jsx | Due wording | Due in, due today, overdue |
+| 83 | liftXray.test.jsx | Opening Lift X-ray from the list | "Door sensor: broken again after 2 repairs"; story reads failed, fixed, failed again, fixed, failed again |
+| 84 | liftXray.test.jsx | Pins | Same number as the row; the open row's pin shows the part name; tapping a pin opens its row |
+| 85 | liftXray.test.jsx | Fixed parts | Listed under "Fixed before", linking to the defect |
+| 86 | liftXray.test.jsx | Search "apex brake" | One lift, Blk 208 Lift B, selected |
+| 87 | liftXray.test.jsx | Company menu | Only that company's lifts |
+| 88 | liftXray.test.jsx | Switching List / Lift X-ray | Search and filters are kept |
+| 89 | liftXray.test.jsx | Search with no match | "No lifts match", then Show all lifts |
+| 90 | liftXray.test.jsx | Show all | 4 lifts at first, then every lift |
+| 91 | liftXray.test.jsx | Load failure and no defects | Error with a working retry; empty state |
+| 92 | liftXray.test.jsx | Fix first on the Overview | Three lists: overdue, due in the next 7 days, due later; most urgent first, 4 per list |
+| 93 | liftXray.test.jsx | "See all" in each list | Every open defect is in one list; the link opens the same defects |
+| 94 | liftXray.test.jsx | Tapping a defect, then Back | Opens the X-ray on that defect; Back returns to the Overview |
+| 95 | liftXray.test.jsx | Fix first fails to load | Section hidden; the rest of the Overview works |
+| 96 | liftXray.test.jsx | Due yesterday, today, day 7, day 8 | Overdue, this week, this week, later |
+| 97 | liftXray.test.jsx | Show all fixed | Newest 3 first, then every fixed part |
+| 98 | adminPages.test.jsx | Two companies tie on overdue defects | The screen-reader summary names the company at the top of "Companies" |
+| 99 | adminPages.test.jsx | Company bars on the Overview | Length compares open defects with the largest company; red part is overdue; no bar when nothing is open |

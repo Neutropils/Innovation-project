@@ -8,6 +8,8 @@ import { EmptyState, ErrorState } from '@/components/StateViews'
 import { OfflineBanner, OfflineState, readSaved, saveCopy, useOfflineLoad } from '@/components/OfflineMode'
 import DemoScenarioBar, { useScenario } from '@/prototype/DemoScenarioBar'
 import PageHero, { CARD, PageShell } from '@/components/PageHero'
+import DefectViewSwitch from './DefectViewSwitch'
+import LiftXrayView from './LiftXrayView'
 import { SEVERITY_META, SEVERITY_OPTIONS, STATUS_OPTIONS, dueText, formatShortDate, initials, localIso, matchesSearch } from './defectDisplay'
 
 // Owner: Si Qi
@@ -134,7 +136,13 @@ function downloadCsv(text) {
   URL.revokeObjectURL(url)
 }
 
+// Two views of the same defects: the list (default) and the Lift X-ray (?view=xray)
 export default function DefectsPage() {
+  const [searchParams] = useSearchParams()
+  return searchParams.get('view') === 'xray' ? <LiftXrayView /> : <DefectListView />
+}
+
+function DefectListView() {
   const scenario = useScenario()
   const navigate = useNavigate()
   const location = useLocation()
@@ -218,13 +226,15 @@ export default function DefectsPage() {
     }
   }
 
-  // F02.3: group by contractor, biggest backlog first
+  // F02.3: group by contractor, biggest backlog first. Closed defects go last in each group,
+  // so the ones that need action are at the top (the list arrives soonest due first).
   const groups = useMemo(() => {
     const byName = new Map()
     for (const d of state.defects) {
       if (!byName.has(d.contractorName)) byName.set(d.contractorName, [])
       byName.get(d.contractorName).push(d)
     }
+    for (const list of byName.values()) list.sort((a, b) => (a.status === 'closed') - (b.status === 'closed'))
     return [...byName.entries()].sort((a, b) => b[1].length - a[1].length)
   }, [state.defects])
 
@@ -248,6 +258,8 @@ export default function DefectsPage() {
         eyebrow="All lift companies"
         title="Defects"
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <DefectViewSwitch />
           <button
             type="button"
             onClick={exportCsv}
@@ -258,6 +270,7 @@ export default function DefectsPage() {
             {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
             Export CSV
           </button>
+          </div>
         }
       >
         <p aria-live="polite">

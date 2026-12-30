@@ -22,9 +22,16 @@ export const day = (offset) => {
   return localIso(d)
 }
 
-// [id, liftCode, liftName, item, severity, status, contractorId, createdDaysAgo]
+// [id, liftCode, liftName, item, severity, status, contractorId, createdDaysAgo, closedDaysAgo]
 // Due date = created + SEVERITY_DUE_DAYS, so overdue falls out of the data naturally.
 const ROWS = [
+  [97, 'LIFT-0428', 'Blk 512 Lift B', 'Hall button on level 5 does not light up', 'minor', 'in_progress', 1, 16],
+  [96, 'LIFT-0764', 'Blk 905 Lift C', 'Car jerks when it stops', 'major', 'in_progress', 3, 6],
+  [95, 'LIFT-0764', 'Blk 905 Lift C', 'Landing door lock rattling on level 2', 'major', 'acknowledged', 3, 2],
+  [94, 'LIFT-0640', 'Blk 415 Lift A', 'Oil leaking from the traction machine', 'critical', 'acknowledged', 2, 1],
+  [93, 'LIFT-0761', 'Blk 902 Lift A', 'Car buttons slow to respond', 'minor', 'open', 3, 4],
+  [92, 'LIFT-0855', 'Blk 640 Lift B', 'Standing water in the lift pit', 'minor', 'in_progress', 4, 8],
+  [91, 'LIFT-0519', 'Blk 330 Lift D', 'Anti-crime device not recording', 'major', 'open', 2, 4],
   [88, 'LIFT-0427', 'Blk 512 Lift A', 'Door sensor not responding', 'major', 'open', 1, 2],
   [81, 'LIFT-0311', 'Blk 208 Lift B', 'Machine brake wear beyond limit', 'critical', 'in_progress', 1, 4],
   [79, 'LIFT-0427', 'Blk 512 Lift A', 'Car lighting flickering', 'minor', 'acknowledged', 1, 6],
@@ -36,19 +43,40 @@ const ROWS = [
   [60, 'LIFT-0233', 'Blk 77 Lift B', 'ARD battery past replacement date', 'critical', 'acknowledged', 3, 5],
   [57, 'LIFT-0761', 'Blk 902 Lift A', 'Car fan grille loose', 'minor', 'in_progress', 3, 20],
   [52, 'LIFT-0855', 'Blk 640 Lift B', 'Governor machine grinding noise', 'major', 'open', 4, 0],
-  [49, 'LIFT-0102', 'Blk 101 Lift A', 'Car door edge rubber torn', 'minor', 'closed', 1, 18],
-  [45, 'LIFT-0518', 'Blk 330 Lift C', 'Debris in the lift pit', 'minor', 'closed', 2, 25],
-  [41, 'LIFT-0855', 'Blk 640 Lift B', 'Governor rope showing red dust', 'major', 'closed', 4, 40],
+  [49, 'LIFT-0102', 'Blk 101 Lift A', 'Car door edge rubber torn', 'minor', 'closed', 1, 18, 7],
+  [45, 'LIFT-0518', 'Blk 330 Lift C', 'Debris in the lift pit', 'minor', 'closed', 2, 25, 15],
+  [41, 'LIFT-0855', 'Blk 640 Lift B', 'Governor rope showing red dust', 'major', 'closed', 4, 40, 34],
+  // Earlier failures of items that are open again above - the repeat faults on the Lift X-ray
+  [38, 'LIFT-0427', 'Blk 512 Lift A', 'Door sensor slow to respond', 'major', 'closed', 1, 47, 41],
+  [35, 'LIFT-0233', 'Blk 77 Lift B', 'ARD battery not charging', 'critical', 'closed', 3, 60, 55],
+  [33, 'LIFT-0311', 'Blk 208 Lift B', 'Oil on the machine brake lining', 'critical', 'closed', 1, 70, 68],
+  [30, 'LIFT-0427', 'Blk 512 Lift A', 'Doors did not reopen on contact', 'major', 'closed', 1, 84, 78],
+  [39, 'LIFT-0519', 'Blk 330 Lift D', 'Car stops 20 mm above level 4', 'major', 'closed', 2, 45, 40],
+  [34, 'LIFT-0764', 'Blk 905 Lift C', 'Car jerks between floors', 'major', 'closed', 3, 63, 57],
+  // Fixed once and fine since
+  [47, 'LIFT-0233', 'Blk 77 Lift B', 'Packaging left on the motor room floor', 'minor', 'closed', 3, 20, 14],
+  [46, 'LIFT-0311', 'Blk 208 Lift B', 'Level 7 car button sticking', 'minor', 'closed', 1, 22, 12],
+  [44, 'LIFT-0518', 'Blk 330 Lift C', 'Gap between car sill and landing sill too wide', 'major', 'closed', 2, 28, 22],
+  [43, 'LIFT-0427', 'Blk 512 Lift A', 'Rubbish in the lift pit', 'minor', 'closed', 1, 30, 22],
+  [42, 'LIFT-0640', 'Blk 415 Lift A', 'Car light diffuser cracked', 'minor', 'closed', 2, 35, 27],
+  [40, 'LIFT-0102', 'Blk 101 Lift A', 'Bearing noise in the motor room', 'major', 'closed', 1, 43, 38],
+  [37, 'LIFT-0428', 'Blk 512 Lift B', 'Level 3 landing door does not close by itself', 'major', 'closed', 1, 52, 46],
+  [36, 'LIFT-0427', 'Blk 512 Lift A', 'Controller relays humming', 'major', 'closed', 1, 55, 50],
+  [32, 'LIFT-0855', 'Blk 640 Lift B', 'Tools left on top of the car', 'minor', 'closed', 4, 74, 66],
+  [31, 'LIFT-0764', 'Blk 905 Lift C', 'Door side gap wider than 10 mm', 'major', 'closed', 3, 78, 72],
+  [28, 'LIFT-0761', 'Blk 902 Lift A', 'Car door scraping when it opens', 'minor', 'closed', 3, 88, 79],
+  [26, 'LIFT-0427', 'Blk 512 Lift A', 'Red dust on the main rope', 'major', 'closed', 1, 140, 134],
+  [25, 'LIFT-0427', 'Blk 512 Lift A', 'Level 9 car button not lighting up', 'minor', 'closed', 1, 210, 201],
 ]
 
 // Lift ids in the demo lift register (prototype/registerData.js LIFT_ROWS), so the Defects
 // page's Lift filter (?liftId=) matches the lifts it lists.
 const LIFT_IDS = {
-  'LIFT-0427': 1, 'LIFT-0311': 3, 'LIFT-0102': 4, 'LIFT-0518': 5, 'LIFT-0519': 6,
+  'LIFT-0427': 1, 'LIFT-0428': 2, 'LIFT-0764': 12, 'LIFT-0311': 3, 'LIFT-0102': 4, 'LIFT-0518': 5, 'LIFT-0519': 6,
   'LIFT-0640': 7, 'LIFT-0233': 8, 'LIFT-0761': 9, 'LIFT-0855': 10,
 }
 
-export const DEFECTS = ROWS.map(([id, liftCode, liftName, item, severity, status, contractorId, ago]) => ({
+export const DEFECTS = ROWS.map(([id, liftCode, liftName, item, severity, status, contractorId, ago, closedAgo]) => ({
   id,
   code: `DEF-${String(id).padStart(6, '0')}`,
   liftId: LIFT_IDS[liftCode],
@@ -61,6 +89,7 @@ export const DEFECTS = ROWS.map(([id, liftCode, liftName, item, severity, status
   contractorName: CONTRACTORS.find((c) => c.id === contractorId).name,
   createdAt: day(-ago),
   dueDate: day(-ago + SEVERITY_DUE_DAYS[severity]),
+  closedAt: closedAgo === undefined ? null : day(-closedAgo),
 }))
 
 // How far back each Overview period reaches, in days

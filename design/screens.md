@@ -143,6 +143,7 @@ One scrolling page - no steps, no popups. Lift and inspector come from the recor
 ```
 ┌──────────────────────────────────┐
 │ Defects             [Export CSV] │
+│ [ List | Lift X-ray ]            │
 ├──────────────────────────────────┤
 │ Contractor [All v] Status [All v]│
 │ Severity [All v]  [ ] Overdue    │
@@ -156,6 +157,8 @@ One scrolling page - no steps, no popups. Lift and inspector come from the recor
 │  ...                             │
 └──────────────────────────────────┘
 ```
+
+The List / X-ray switch shows the same defects on a drawing of one lift, with the history of each part: see [siqi/lift-xray.md](siqi/lift-xray.md).
 
 ### Inbox - Jerald (F03.2)
 
@@ -210,24 +213,34 @@ The same page serves the contractor (do the work) and the inspector (verify it).
 
 ### Overview - Si Qi (F08.1-F08.4)
 
-Four counts only - no charts or analytics (the prototype review warned against them).
+Four counts, "Fix first" (open defects by due date) and the company list with a small bar each. No full charts or analytics (the prototype review warned against them). See [siqi/lift-xray.md](siqi/lift-xray.md).
 
 ```
 ┌──────────────────────────────────┐
 │ Overview          [This month v] │
 ├──────────────────────────────────┤
 │ ┌─────────────┐ ┌─────────────┐  │
-│ │ Open        │ │ Overdue     │  │
-│ │ 14          │ │ 3           │  │
+│ │ Overdue     │ │ To verify   │  │
+│ │ 7           │ │ 2           │  │
 │ └─────────────┘ └─────────────┘  │
-│ ┌─────────────┐                  │
-│ │ Inspections │                  │
-│ │ 42          │                  │
-│ └─────────────┘                  │
+│ ┌─────────────┐ ┌─────────────┐  │
+│ │ Open defects│ │ Inspections │  │
+│ │ 18          │ │ 48          │  │
+│ └─────────────┘ └─────────────┘  │
 │                                  │
-│ By contractor   Open  Overdue    │
-│ Apex Lifts        6      2       │
-│ Summit Elevators  5      1       │
+│ Fix first                        │
+│ Overdue (7)                      │
+│  Car fan - 6 days overdue      > │
+│ Due in the next 7 days (9)       │
+│  Traction machine - due today  > │
+│ Due later (2)                    │
+│  Car lights - due in 8 days    > │
+│                                  │
+│ Companies                        │
+│ Apex Lifts                       │
+│ [###==] 5 open       3 overdue v │
+│ Summit Elevators                 │
+│ [##===] 5 open       2 overdue v │
 │ ...                              │
 └──────────────────────────────────┘
 ```
