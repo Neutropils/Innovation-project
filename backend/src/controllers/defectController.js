@@ -1,8 +1,10 @@
 // Owner: Si Qi - request/response handling for defects. Business logic is in
 // services/defectService.js; this file only validates input and shapes the response.
 const defectService = require('../services/defectService')
-const { assignSchema } = require('../validators/defectValidator')
+const overviewService = require('../services/overviewService')
+const { assignSchema, listQuerySchema, overviewQuerySchema } = require('../validators/defectValidator')
 const { success, error } = require('../utils')
+const { sgDate } = require('../utils/sgDate')
 
 const YUP_OPTIONS = { abortEarly: false, stripUnknown: true }
 
@@ -29,6 +31,27 @@ function withId(fn) {
   })
 }
 
+// GET /api/defects
+const listDefects = handle(async (req, res) => {
+  const filters = await listQuerySchema.validate(req.query, YUP_OPTIONS)
+  return success(res, await defectService.listDefects(filters))
+})
+
+// GET /api/defects/export - same filters, as a CSV file
+const exportDefects = handle(async (req, res) => {
+  const filters = await listQuerySchema.validate(req.query, YUP_OPTIONS)
+  const csv = await defectService.exportCsv(filters)
+  res.set('Content-Type', 'text/csv; charset=utf-8')
+  res.set('Content-Disposition', `attachment; filename="defects-${sgDate()}.csv"`)
+  return res.status(200).send(csv)
+})
+
+// GET /api/overview
+const getOverview = handle(async (req, res) => {
+  const range = await overviewQuerySchema.validate(req.query, YUP_OPTIONS)
+  return success(res, await overviewService.getOverview(range))
+})
+
 // GET /api/defects/:id
 const getDefect = withId(async (req, res, id) => success(res, await defectService.getDefect(id, req.user)))
 
@@ -41,4 +64,4 @@ const assign = withId(async (req, res, id) => {
   return success(res, await defectService.reassign(id, body, req.user))
 })
 
-module.exports = { getDefect, getHistory, assign }
+module.exports = { listDefects, exportDefects, getOverview, getDefect, getHistory, assign }

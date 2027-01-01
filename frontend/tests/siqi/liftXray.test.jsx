@@ -14,7 +14,7 @@ jest.mock('@/api', () => ({ __esModule: true, default: { get: jest.fn(), post: j
 const ok = (data) => Promise.resolve({ data: { success: true, data } })
 function serveDemoData() {
   api.get.mockImplementation((url, { params = {} } = {}) => {
-    if (url === '/overview') return ok(overview(params.period))
+    if (url === '/overview') return ok(overview(params))
     if (url === '/defects') return ok(queryDefects(params))
     if (url === '/contractors') return ok(CONTRACTORS)
     return ok([])
@@ -177,6 +177,21 @@ describe('Lift X-ray view (F02.8-F02.10)', () => {
     expect(await lifts()).toBeInTheDocument()
   })
 
+  it('shows each lift code, so two lifts with the same name can be told apart', async () => {
+    const base = { ...DEFECTS.find((d) => d.status === 'open'), liftName: 'Blk 512 Hougang Avenue 10' }
+    const twins = [{ ...base, id: 901, liftId: 901, liftCode: 'LIFT-0901' }, { ...base, id: 902, liftId: 902, liftCode: 'LIFT-0902' }]
+    api.get.mockImplementation((url) => ok(url === '/defects' ? twins : url === '/overview' ? overview() : []))
+    const xray = renderAt('/defects?view=xray')
+    const cards = within(await lifts())
+    expect(cards.getByRole('button', { name: /LIFT-0901/ })).toBeInTheDocument()
+    expect(cards.getByRole('button', { name: /LIFT-0902/ })).toBeInTheDocument()
+    xray.unmount()
+
+    renderAt('/overview')
+    expect(await screen.findByRole('link', { name: /LIFT-0901/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /LIFT-0902/ })).toBeInTheDocument()
+  })
+
   it('shows the first lifts, then all of them', async () => {
     serveDemoData()
     renderAt('/defects?view=xray')
@@ -239,7 +254,7 @@ describe('Fix first on the Overview (F02.9, F08.1, F08.2)', () => {
   })
 
   it('leaves the rest of the Overview working when it cannot load', async () => {
-    api.get.mockImplementation((url) => (url === '/overview' ? ok(overview('month')) : Promise.reject(new Error('fail'))))
+    api.get.mockImplementation((url) => (url === '/overview' ? ok(overview()) : Promise.reject(new Error('fail'))))
     renderAt('/overview')
     expect(await screen.findByRole('button', { name: /Apex Lifts/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Fix first' })).not.toBeInTheDocument()

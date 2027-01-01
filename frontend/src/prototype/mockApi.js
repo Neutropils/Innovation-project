@@ -126,8 +126,7 @@ export async function mockAdapter(config) {
 
   if (method === 'get') {
     if (path.endsWith('/overview')) {
-      const period = params.period ?? 'month'
-      return reply(config, 200, { success: true, data: empty ? EMPTY_OVERVIEW(period) : overview(period, countSubmittedInspections(period)) })
+      return reply(config, 200, { success: true, data: empty ? EMPTY_OVERVIEW(params) : overview(params, countSubmittedInspections(params)) })
     }
     if (path.endsWith('/defects/export')) return reply(config, 200, empty ? defectsCsv({ status: '__none__' }) : defectsCsv(params))
     if (path.endsWith('/defects')) return reply(config, 200, { success: true, data: empty ? [] : queryDefects(params) })

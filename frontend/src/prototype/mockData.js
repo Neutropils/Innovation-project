@@ -92,42 +92,38 @@ export const DEFECTS = ROWS.map(([id, liftCode, liftName, item, severity, status
   closedAt: closedAgo === undefined ? null : day(-closedAgo),
 }))
 
-// How far back each Overview period reaches, in days
-export const PERIOD_DAYS = { week: 7, month: new Date().getDate() - 1, '30d': 30, all: Infinity }
-
 // The not-closed statuses, in workflow order - the per-contractor breakdown on the Overview (F08.3)
 export const ACTIVE_STATUSES = ['open', 'acknowledged', 'in_progress', 'pending_verification']
 
 export const isOverdue = (d, today = day(0)) => d.status !== 'closed' && d.dueDate < today
 
-function inPeriod(d, period) {
-  const days = PERIOD_DAYS[period] ?? Infinity
-  return days === Infinity || d.createdAt >= day(-days)
-}
+// Inclusive 'YYYY-MM-DD' dates; either end may be left out
+export const inRange = (date, from, to) => (!from || date >= from) && (!to || date <= to)
 
-// GET /api/defects?contractorId=&liftId=&status=&severity=&overdue=&dueFrom=&dueTo=&q=
+// GET /api/defects?contractorId=&liftId=&status=&severity=&overdue=&dueFrom=&dueTo=&raisedFrom=&raisedTo=&q=
 // dueFrom / dueTo are 'YYYY-MM-DD' and inclusive (F02.8 due date, F05.6 report date range).
 export function queryDefects(params = {}) {
   return DEFECTS.filter((d) =>
     matchesSearch(d, params.q) &&
     (!params.contractorId || d.contractorId === Number(params.contractorId)) &&
     (!params.liftId || d.liftId === Number(params.liftId)) &&
-    (!params.dueFrom || d.dueDate >= params.dueFrom) &&
-    (!params.dueTo || d.dueDate <= params.dueTo) &&
+    inRange(d.dueDate, params.dueFrom, params.dueTo) &&
+    inRange(d.createdAt, params.raisedFrom, params.raisedTo) &&
     (!params.status || (params.status === 'active' ? d.status !== 'closed' : d.status === params.status)) &&
     (!params.severity || d.severity === params.severity) &&
     (String(params.overdue) !== 'true' || isOverdue(d))
   ).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
 }
 
-// GET /api/overview?period=
+// GET /api/overview?from=&to=  (twin of backend/src/services/overviewService.js)
 // `inspections` is the number submitted in the period (F08.4) - mockApi counts it from the
 // prototype inspection records (inspectionRecords.js countSubmittedInspections).
-export function overview(period = 'month', inspections = 0) {
-  const list = DEFECTS.filter((d) => inPeriod(d, period))
+export function overview({ from, to } = {}, inspections = 0) {
+  const list = DEFECTS.filter((d) => inRange(d.createdAt, from, to))
   const count = (fn) => list.filter(fn).length
   return {
-    period,
+    from: from ?? null,
+    to: to ?? null,
     open: count((d) => d.status !== 'closed'),
     overdue: count((d) => isOverdue(d)),
     pendingVerification: count((d) => d.status === 'pending_verification'),
@@ -145,17 +141,17 @@ export function overview(period = 'month', inspections = 0) {
 
 // GET /api/defects/export - CSV of the filtered list
 export function defectsCsv(params) {
-  const header = ['Defect', 'Lift', 'Location', 'Item', 'Checklist item', 'Inspection', 'Severity', 'Status', 'Contractor', 'Due date', 'Overdue']
+  const header = ['Defect', 'Lift', 'Location', 'Item', 'Checklist item', 'Inspection', 'Severity', 'Status', 'Contractor', 'Raised', 'Due date', 'Overdue', 'Closed']
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
   const checklist = (d) => (d.checklistItem ? `${d.checklistItem.code} ${d.checklistItem.text}` : '')
   const lines = queryDefects(params).map((d) =>
-    [d.code, d.liftCode, d.liftName, d.item, checklist(d), d.inspectionCode, d.severity, d.status, d.contractorName, d.dueDate, isOverdue(d) ? 'yes' : 'no'].map(cell).join(',')
+    [d.code, d.liftCode, d.liftName, d.item, checklist(d), d.inspectionCode, d.severity, d.status, d.contractorName, d.createdAt, d.dueDate, isOverdue(d) ? 'yes' : 'no', d.closedAt].map(cell).join(',')
   )
   return [header.join(','), ...lines].join('\n')
 }
 
-export const EMPTY_OVERVIEW = (period) => ({
-  period, open: 0, overdue: 0, pendingVerification: 0, inspections: 0,
+export const EMPTY_OVERVIEW = ({ from, to } = {}) => ({
+  from: from ?? null, to: to ?? null, open: 0, overdue: 0, pendingVerification: 0, inspections: 0,
   byContractor: CONTRACTORS.map((c) => ({
     contractorId: c.id, name: c.name, open: 0, overdue: 0,
     byStatus: Object.fromEntries(ACTIVE_STATUSES.map((s) => [s, 0])),

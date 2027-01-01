@@ -4,7 +4,10 @@ jest.mock('../../src/services/defectService', () => ({
   getDefect: jest.fn(),
   getHistory: jest.fn(),
   reassign: jest.fn(),
+  listDefects: jest.fn(),
+  exportCsv: jest.fn(),
 }))
+jest.mock('../../src/services/overviewService', () => ({ getOverview: jest.fn() }))
 
 const request = require('supertest')
 const jwt = require('jsonwebtoken')
@@ -12,6 +15,7 @@ const jwt = require('jsonwebtoken')
 process.env.DEV_JWT_SECRET = process.env.DEV_JWT_SECRET || 'test-secret'
 const app = require('../../src')
 const defectService = require('../../src/services/defectService')
+const overviewService = require('../../src/services/overviewService')
 const { appError } = require('../../src/utils')
 
 function tokenFor(role, sub = 10) {
@@ -23,6 +27,9 @@ afterEach(() => jest.resetAllMocks())
 
 // [method, path, body, roles that must be refused]
 const ROUTES = [
+  ['get', '/api/defects', undefined, ['contractor', 'member']],
+  ['get', '/api/defects/export', undefined, ['contractor', 'member']],
+  ['get', '/api/overview', undefined, ['inspector', 'contractor', 'member']],
   ['get', '/api/defects/88', undefined, ['member']],
   ['get', '/api/defects/88/history', undefined, ['member']],
   ['patch', '/api/defects/88/assign', { contractorId: 3, reason: 'Contract changed' }, ['inspector', 'contractor', 'member']],
@@ -38,6 +45,66 @@ describe.each(ROUTES)('%s %s', (method, path, body, refused) => {
     const res = await request(app)[method](path).set(as(role)).send(body)
     expect(res.status).toBe(403)
     expect(res.body).toMatchObject({ success: false, code: 'FORBIDDEN' })
+  })
+})
+
+describe('GET /api/defects', () => {
+  it.each(['inspector', 'admin'])('returns the list to an %s', async (role) => {
+    defectService.listDefects.mockResolvedValue([{ id: 88 }])
+    const res = await request(app).get('/api/defects').set(as(role))
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ success: true, data: [{ id: 88 }] })
+  })
+
+  it('converts the filters, and ignores empty and unknown ones', async () => {
+    defectService.listDefects.mockResolvedValue([])
+    await request(app).get('/api/defects').set(as('admin')).query({
+      contractorId: '2', liftId: '', status: 'active', severity: '', overdue: 'true', dueFrom: '2026-11-01', dueTo: '', q: ' door ', hack: '1',
+    })
+    const [filters] = defectService.listDefects.mock.calls[0]
+    expect(JSON.parse(JSON.stringify(filters))).toEqual({ contractorId: 2, status: 'active', overdue: true, dueFrom: '2026-11-01', q: 'door' })
+  })
+
+  it.each([
+    'contractorId=abc', 'liftId=-1', 'status=fixed', 'severity=urgent', 'overdue=maybe',
+    'dueFrom=12-11-2026', 'dueTo=2026-02-31', 'raisedFrom=2026-13-01', `q=${'x'.repeat(201)}`,
+  ])('answers 422 for ?%s', async (query) => {
+    const res = await request(app).get(`/api/defects?${query}`).set(as('admin'))
+    expect(res.status).toBe(422)
+    expect(res.body).toMatchObject({ success: false, code: 'VALIDATION_ERROR' })
+    expect(defectService.listDefects).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /api/defects/export', () => {
+  it('sends a CSV file made with the same filters as the list', async () => {
+    defectService.exportCsv.mockResolvedValue('Defect,Lift')
+    const res = await request(app).get('/api/defects/export?contractorId=2&dueTo=2026-11-30').set(as('inspector'))
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toMatch(/text\/csv/)
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="defects-\d{4}-\d{2}-\d{2}\.csv"/)
+    expect(res.text).toBe('Defect,Lift')
+    expect(defectService.exportCsv).toHaveBeenCalledWith(expect.objectContaining({ contractorId: 2, dueTo: '2026-11-30' }))
+  })
+
+  it('answers 422 for a bad filter', async () => {
+    const res = await request(app).get('/api/defects/export?status=fixed').set(as('admin'))
+    expect(res.status).toBe(422)
+  })
+})
+
+describe('GET /api/overview', () => {
+  it('passes the date range on and returns the counts', async () => {
+    overviewService.getOverview.mockResolvedValue({ open: 3 })
+    const res = await request(app).get('/api/overview?from=2026-11-01&to=2026-11-30').set(as('admin'))
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ success: true, data: { open: 3 } })
+    expect(overviewService.getOverview).toHaveBeenCalledWith({ from: '2026-11-01', to: '2026-11-30' })
+  })
+
+  it('answers 422 for a date that does not exist', async () => {
+    const res = await request(app).get('/api/overview?from=2026-02-31').set(as('admin'))
+    expect(res.status).toBe(422)
   })
 })
 

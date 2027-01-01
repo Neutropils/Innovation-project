@@ -217,7 +217,7 @@ Four counts, "Fix first" (open defects by due date) and the company list with a 
 
 ```
 ┌──────────────────────────────────┐
-│ Overview          [This month v] │
+│ Overview            [All time v] │
 ├──────────────────────────────────┤
 │ ┌─────────────┐ ┌─────────────┐  │
 │ │ Overdue     │ │ To verify   │  │

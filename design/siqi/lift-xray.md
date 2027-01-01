@@ -104,7 +104,7 @@ The X-ray rules are in `frontend/src/pages/defects/liftMap.js`. The Overview rul
 
 ## Limits
 
-- **Prototype data only for now.** `GET /api/defects` and `GET /api/overview` still answer `501` on the backend. The defects list must return `checklistItem.code`, `createdAt` and `closedAt` for these views to work.
+- **Prototype data by default.** `GET /api/defects` and `GET /api/overview` are built on the backend and return what these views need; set `VITE_PROTOTYPE=false` in `frontend/.env` to use them.
 - **The demo data is made up** (`prototype/mockData.js`). It has 11 lifts with defects, 18 open and 22 fixed, including 5 parts that failed again after a repair.
 - **Due dates use placeholder rules** (critical 1 day, major 7, minor 14) until EMS confirms them.
 - **The drawing is a simplified lift**, not a plan of a real one.

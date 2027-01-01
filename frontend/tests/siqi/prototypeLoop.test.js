@@ -4,6 +4,7 @@
 // defects down by status (F08.3).
 import { mockAdapter } from '@/prototype/mockApi'
 import { DEFECTS, overview } from '@/prototype/mockData'
+import { periodRange } from '@/pages/overview/period'
 import { countSubmittedInspections, resetInspections, CHECKLIST } from '@/prototype/inspectionRecords'
 import { resetDefectRecords } from '@/prototype/defectRecords'
 import { statusBreakdown } from '@/pages/overview/OverviewPage'
@@ -145,32 +146,32 @@ describe('F02.1 automatic defect creation', () => {
 
 describe('F08.4 inspection summary', () => {
   it('counts submitted inspections from the records, and a new submit adds one', async () => {
-    const before = countSubmittedInspections('week')
+    const before = countSubmittedInspections(periodRange('week'))
     expect(before).toBeGreaterThan(0)
-    expect(countSubmittedInspections('all')).toBeGreaterThanOrEqual(countSubmittedInspections('30d'))
-    expect(countSubmittedInspections('30d')).toBeGreaterThanOrEqual(before)
+    expect(countSubmittedInspections(periodRange('all'))).toBeGreaterThanOrEqual(countSubmittedInspections(periodRange('30d')))
+    expect(countSubmittedInspections(periodRange('30d'))).toBeGreaterThanOrEqual(before)
 
     signInAs('inspector')
     const id = (await call('post', '/inspections', { liftId: 8 })).body.data.id
     await call('put', `/inspections/${id}/results`, { results: answers() })
     await call('post', `/inspections/${id}/submit`)
-    expect(countSubmittedInspections('week')).toBe(before + 1)
+    expect(countSubmittedInspections(periodRange('week'))).toBe(before + 1)
 
     signInAs('admin')
-    const res = await call('get', '/overview', undefined, { period: 'week' })
+    const res = await call('get', '/overview', undefined, periodRange('week'))
     expect(res.body.data.inspections).toBe(before + 1)
   })
 
   it('matches the history list for the same period', async () => {
     signInAs('admin')
     const all = (await call('get', '/inspections', undefined, { status: 'submitted' })).body.data
-    expect(all).toHaveLength(countSubmittedInspections('all'))
+    expect(all).toHaveLength(countSubmittedInspections(periodRange('all')))
   })
 })
 
 describe('F08.3 contractor overview by status', () => {
   it('breaks each company\'s not-closed defects down by status, adding up to its open count', () => {
-    for (const c of overview('all').byContractor) {
+    for (const c of overview().byContractor) {
       const sum = Object.values(c.byStatus).reduce((a, b) => a + b, 0)
       expect(sum).toBe(c.open)
     }

@@ -15,11 +15,12 @@ import { SEVERITY_META, SEVERITY_OPTIONS, STATUS_OPTIONS, dueText, formatShortDa
 // Owner: Si Qi
 // Features: F02.3 grouped by contractor, F02.8 filters, F02.9 overdue, F05.4 export
 // Wireframe: design/screens.md "Defects"
-// Filters and search live in the URL (?contractorId=&status=&severity=&overdue=&dueFrom=&dueTo=&q=)
+// Filters and search live in the URL (?contractorId=&status=&severity=&overdue=&dueFrom=&dueTo=&raisedFrom=&q=)
 // so the Overview counts can link straight to a filtered list. Each row links to /defects/<id> (Jerald's page).
 // The due-date range doubles as the report date range for Export CSV (F05.6).
 
-const FILTER_KEYS = ['contractorId', 'status', 'severity', 'overdue', 'dueFrom', 'dueTo']
+const FILTER_KEYS = ['contractorId', 'status', 'severity', 'overdue', 'dueFrom', 'dueTo', 'raisedFrom']
+// raisedFrom comes from an Overview period. It has no input here, only a chip that removes it.
 // Search (?q=) runs on the loaded list, so it is instant and also works offline. It is also how
 // to find one lift's defects (lift code or block) - simpler than a dropdown of every lift.
 
@@ -124,12 +125,15 @@ function ListSkeleton() {
   )
 }
 
-function downloadCsv(text) {
-  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' })
+// "Apex Lifts" -> elev8-defects-apex-lifts-2026-11-20.csv, so a file for one company is easy to tell apart
+function downloadCsv(text, company) {
+  const slug = String(company ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  // The leading byte order mark makes Excel read the file as UTF-8
+  const blob = new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `elev8-defects-${localIso()}.csv`
+  a.download = `elev8-defects-${slug ? `${slug}-` : ''}${localIso()}.csv`
   document.body.appendChild(a)
   a.click()
   a.remove()
@@ -189,13 +193,15 @@ function DefectListView() {
 
   // Active filters as removable chips, shown under the search box
   const optionLabel = (options, value) => options.find((o) => o.value === value)?.label ?? value
+  const companyName = contractors.find((c) => String(c.id) === filters.contractorId)?.name
   const chips = [
-    filters.contractorId && { key: 'contractorId', label: contractors.find((c) => String(c.id) === filters.contractorId)?.name ?? 'Contractor' },
+    filters.contractorId && { key: 'contractorId', label: companyName ?? 'Contractor' },
     filters.status && { key: 'status', label: optionLabel(STATUS_OPTIONS, filters.status) },
     filters.severity && { key: 'severity', label: optionLabel(SEVERITY_OPTIONS, filters.severity) },
     filters.overdue === 'true' && { key: 'overdue', label: 'Overdue only' },
     filters.dueFrom && { key: 'dueFrom', label: `Due from ${formatShortDate(filters.dueFrom)}` },
     filters.dueTo && { key: 'dueTo', label: `Due by ${formatShortDate(filters.dueTo)}` },
+    filters.raisedFrom && { key: 'raisedFrom', label: `Raised since ${formatShortDate(filters.raisedFrom)}` },
   ].filter(Boolean)
   const badDateRange = Boolean(filters.dueFrom && filters.dueTo && filters.dueFrom > filters.dueTo)
 
@@ -218,7 +224,7 @@ function DefectListView() {
       // Export what's on screen: the filters plus the search
       const params = Object.fromEntries(Object.entries({ ...filters, q: q.trim() }).filter(([, v]) => v))
       const res = await api.get('/defects/export', { params, responseType: 'text' })
-      downloadCsv(typeof res.data === 'string' ? res.data : String(res.data))
+      downloadCsv(String(res.data), companyName)
     } catch {
       setExportError('Export failed. Try again in a moment.')
     } finally {

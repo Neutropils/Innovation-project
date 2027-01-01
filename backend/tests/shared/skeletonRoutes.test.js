@@ -15,10 +15,7 @@ function tokenFor(role) {
 const PLACEHOLDERS = [
   // Kwan - lifts, contractors and users built; tested in tests/kwan/
   // Kandha - built; tested in tests/kandha/
-  // Si Qi - detail, history and assign built; tested in tests/siqi/
-  ['get', '/api/defects', 'admin', 'contractor'],
-  ['get', '/api/defects/export', 'inspector', 'contractor'],
-  ['get', '/api/overview', 'admin', 'inspector'],
+  // Si Qi - built; tested in tests/siqi/
   // Jerald
   ['post', '/api/defects/1/acknowledge', 'contractor', 'inspector'],
   ['post', '/api/defects/1/updates', 'contractor', 'admin'],

@@ -121,12 +121,12 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 | GET | `/api/inspections/:id` | inspector, admin | Kandha | Inspection, answers, defects |
 | PUT | `/api/inspections/:id/results` | inspector | Kandha | Save draft answers |
 | POST | `/api/inspections/:id/submit` | inspector | Kandha | Validate, submit, create defects |
-| GET | `/api/defects?contractorId=&liftId=&status=&severity=&overdue=&dueFrom=&dueTo=&q=` | inspector, admin | Si Qi | Filtered list (`dueFrom`/`dueTo` are inclusive YYYY-MM-DD) |
-| GET | `/api/defects/export` | inspector, admin | Si Qi | CSV |
+| GET | `/api/defects?contractorId=&liftId=&status=&severity=&overdue=&dueFrom=&dueTo=&raisedFrom=&raisedTo=&q=` | inspector, admin | Si Qi | **Built.** Filtered list (dates are inclusive YYYY-MM-DD) |
+| GET | `/api/defects/export` | inspector, admin | Si Qi | **Built.** CSV, same filters |
 | GET | `/api/defects/:id` | inspector, admin, contractor (own company) | Si Qi | Detail |
 | GET | `/api/defects/:id/history` | inspector, admin, contractor (own company) | Si Qi | `defect_events` |
 | PATCH | `/api/defects/:id/assign` | admin | Si Qi | Reassign with reason |
-| GET | `/api/overview?from=&to=` | admin | Si Qi | Counts |
+| GET | `/api/overview?from=&to=` | admin | Si Qi | **Built.** Counts |
 | GET | `/api/inbox?status=` | contractor | Jerald | Own company's defects |
 | POST | `/api/defects/:id/acknowledge` | contractor | Jerald | `open` -> `acknowledged` |
 | POST | `/api/defects/:id/updates` | contractor | Jerald | Progress note; first one -> `in_progress` |

@@ -10,8 +10,9 @@
 //   PUT  /api/inspections/:id/results         save draft answers
 //   POST /api/inspections/:id/submit          validate, submit, create defects
 // Everything is kept in memory and resets when the page is reloaded.
-import { DEFECTS, PERIOD_DAYS, SEVERITY_DUE_DAYS, day } from './mockData'
+import { DEFECTS, SEVERITY_DUE_DAYS, day, inRange } from './mockData'
 import { createDefectsFromInspection } from './defectRecords'
+import { localIso } from '@/pages/defects/defectDisplay'
 
 // The official EMS spot-check form - the same list as backend/src/seed.js CHECKLIST
 // (25 items in 3 sections, coded by the section letter and item number on the A4 form)
@@ -141,12 +142,8 @@ resetInspections()
 
 // ─── F08.4: inspections submitted in an Overview period ───────────────────────
 
-export function countSubmittedInspections(period = 'month') {
-  const days = PERIOD_DAYS[period] ?? Infinity
-  const start = new Date()
-  start.setHours(0, 0, 0, 0)
-  start.setDate(start.getDate() - days)
-  return inspections.filter((i) => i.status === 'submitted' && (days === Infinity || new Date(i.submittedAt) >= start)).length
+export function countSubmittedInspections({ from, to } = {}) {
+  return inspections.filter((i) => i.status === 'submitted' && inRange(localIso(new Date(i.submittedAt)), from, to)).length
 }
 
 // ─── Response shapes (same as inspectionService.js) ───────────────────────────

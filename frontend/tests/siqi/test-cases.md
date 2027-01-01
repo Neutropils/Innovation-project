@@ -101,3 +101,8 @@
 | 97 | liftXray.test.jsx | Show all fixed | Newest 3 first, then every fixed part |
 | 98 | adminPages.test.jsx | Two companies tie on overdue defects | The screen-reader summary names the company at the top of "Companies" |
 | 99 | adminPages.test.jsx | Company bars on the Overview | Length compares open defects with the largest company; red part is overdue; no bar when nothing is open |
+| 100 | adminPages.test.jsx | Very old overdue defect, default period | Counted, whatever the date today |
+| 101 | adminPages.test.jsx | Overview count for the last 7 days, tapped | Defects opens with the same number, and a "Raised since" chip that can be removed |
+| 102 | adminPages.test.jsx | First day of each period | This month, last 7 days and last 30 days across a new year; no date for all time |
+| 103 | adminPages.test.jsx | Export with a company chosen | File name includes the company |
+| 104 | liftXray.test.jsx | Two lifts in one block with the same name | X-ray cards and Fix first rows show each lift code |

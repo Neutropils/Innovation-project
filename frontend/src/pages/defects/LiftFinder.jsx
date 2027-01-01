@@ -21,6 +21,8 @@ function LiftCard({ lift, selected, onChoose }) {
         )}
       >
         <span className="block truncate text-sm font-semibold text-foreground">{lift.liftName}</span>
+        {/* Two lifts in one block can share a name, so the code tells them apart */}
+        <span className="mt-0.5 block truncate font-mono text-xs text-foreground/80">{lift.liftCode}</span>
         <span className="mt-0.5 block truncate text-xs text-muted-foreground">{lift.company}</span>
         <span className="mt-1 block text-xs text-muted-foreground">
           {lift.open} open
