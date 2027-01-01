@@ -2,7 +2,7 @@
 
 Defect and overview endpoints. All need a login (`Authorization: Bearer <token>`). Responses use the shared shape: `{ "success": true, "data": ... }` or `{ "success": false, "code": "...", "message": "..." }`.
 
-The frontend runs in prototype mode by default: these same requests are answered in the browser by `frontend/src/prototype/` (`mockData.js`, `defectRecords.js`). On the real backend, the endpoints marked **built** are in `defectRoutes.js` / `defectController.js` / `defectService.js`; the others still answer `501 NOT_IMPLEMENTED`.
+The frontend runs in prototype mode by default: these same requests are answered in the browser by `frontend/src/prototype/` (`mockData.js`, `defectRecords.js`). On the real backend every endpoint below is **built**, in `defectRoutes.js` / `defectController.js` / `defectService.js` / `overviewService.js`. All dates are Singapore calendar days.
 
 A defect object, as every endpoint below returns it:
 
@@ -31,28 +31,28 @@ A defect object, as every endpoint below returns it:
 }
 ```
 
-`inspectionCode`, `checklistItem` and `raisedBy` say where the defect came from. The prototype returns them; the backend detail endpoint does not yet. `closedAt` is `null` until the defect is closed; the backend already returns it.
+`inspectionCode`, `checklistItem` and `raisedBy` say where the defect came from. `item` is what the inspector typed, the same as `description`. `closedAt` is `null` until the defect is closed. The backend sends `createdAt` and `closedAt` as full timestamps, the prototype as dates.
 
 Statuses: `open`, `acknowledged`, `in_progress`, `pending_verification`, `closed`. Severities: `critical`, `major`, `minor`.
 
 ---
 
-## List defects (F02.3, F02.8, F02.9)
+## List defects (F02.3, F02.8, F02.9) - built
 
 **Method:** `GET`
-**Path:** `/api/defects?contractorId=&status=&severity=&overdue=&dueFrom=&dueTo=&liftId=&q=`
+**Path:** `/api/defects?contractorId=&status=&severity=&overdue=&dueFrom=&dueTo=&raisedFrom=&raisedTo=&liftId=&q=`
 **Roles:** inspector, admin
-**Query:** all optional. `status=active` means "not closed". `overdue=true`. `dueFrom` / `dueTo` are inclusive `YYYY-MM-DD`. `q` matches every word against defect number, lift, item and company.
+**Query:** all optional. `status=active` means "not closed". `overdue=true`. `dueFrom` / `dueTo` (due date) and `raisedFrom` / `raisedTo` (day raised) are inclusive `YYYY-MM-DD`. An empty value counts as not set. `q` matches every word against defect number, lift, item and company.
 **Request Body:** none
 **Response:** `200` - array of defects, soonest due first.
 ```json
 { "success": true, "data": [ { "id": 88, "code": "DEF-000088", "...": "..." } ] }
 ```
-**Error Codes:** `401` not logged in, `403 FORBIDDEN` contractor or member.
+**Error Codes:** `401` not logged in, `403 FORBIDDEN` contractor or member, `422 VALIDATION_ERROR` an unknown status or severity, or a date that does not exist.
 **Used by:** the Defects list, the Lift X-ray (no filters) and "Fix first" on the Overview (`status=active`).
-**Backend:** not built (prototype only). When it is built, each defect must include `checklistItem.code`, `createdAt` and `closedAt`, or the X-ray cannot place faults or spot repeats.
+**Note:** the X-ray needs `checklistItem.code`, `createdAt` and `closedAt` to place faults and spot repeats.
 
-## Export defects (F05.4, F05.6)
+## Export defects (F05.4, F05.6) - built
 
 **Method:** `GET`
 **Path:** `/api/defects/export` - same query as the list
@@ -60,11 +60,11 @@ Statuses: `open`, `acknowledged`, `in_progress`, `pending_verification`, `closed
 **Request Body:** none
 **Response:** `200`, `text/csv`:
 ```
-Defect,Lift,Location,Item,Checklist item,Inspection,Severity,Status,Contractor,Due date,Overdue
-"DEF-000088","LIFT-0427","Blk 512 Lift A","Door sensor not responding","B7 Safety edge and sensor - functioning?","INS-000040","major","open","Apex Lifts","2026-11-25","no"
+Defect,Lift,Location,Item,Checklist item,Inspection,Severity,Status,Contractor,Raised,Due date,Overdue,Closed
+"DEF-000088","LIFT-0427","Blk 512 Lift A","Door sensor not responding","B7 Safety edge and sensor - functioning?","INS-000040","major","open","Apex Lifts","2026-11-18","2026-11-25","no",""
 ```
-**Error Codes:** `401`, `403 FORBIDDEN`.
-**Backend:** not built (prototype only).
+A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so a spreadsheet never runs typed text as a formula.
+**Error Codes:** `401`, `403 FORBIDDEN`, `422 VALIDATION_ERROR` as above.
 
 ## Get one defect (F02.2) - built
 
@@ -94,7 +94,7 @@ Defect,Lift,Location,Item,Checklist item,Inspection,Severity,Status,Contractor,D
   ]
 }
 ```
-Each event may also carry `details` (prototype; the backend does not store these yet): `created` has `inspectionId`, `inspectionCode`, `checklistCode`, `checklistText`, `severity`, `dueDate`, `contractorName`; a sign-off has `photos` and `confirmed`; `reassigned` has `fromContractor` and `toContractor`.
+Each event may also carry `details`. `created` has `inspectionId`, `inspectionCode`, `checklistCode`, `checklistText`, `severity`, `dueDate` and `contractorName` (`null` on the backend once the defect has been reassigned). Prototype only, `null` on the backend: a sign-off's `photos` and `confirmed`, and a reassignment's `fromContractor` and `toContractor` (the note already names both).
 
 `action` is `created`, `status_change`, `update_posted`, `reassigned`, or any other verb a teammate logs through `auditService.logEvent()`.
 **Error Codes:** `401`; `403 FORBIDDEN` member; `404 NOT_FOUND` as above.
@@ -116,18 +116,19 @@ Each event may also carry `details` (prototype; the backend does not store these
 - `409 DEFECT_CLOSED` the defect is closed
 - `422 VALIDATION_ERROR` no contractor, no reason, the same contractor, or a missing / deactivated contractor
 
-## Overview counts (F08.1-F08.4)
+## Overview counts (F08.1-F08.4) - built
 
 **Method:** `GET`
-**Path:** `/api/overview?period=week|month|30d|all`
+**Path:** `/api/overview?from=&to=` - inclusive `YYYY-MM-DD`, both optional
 **Roles:** admin
 **Request Body:** none
-**Response:** `200` - counts for defects raised in the period, and inspections submitted in it.
+**Response:** `200` - counts for defects raised in those dates, and inspections submitted in them. No dates means everything. A deactivated company is listed only while it has open defects.
 ```json
 {
   "success": true,
   "data": {
-    "period": "month",
+    "from": "2026-11-01",
+    "to": null,
     "open": 11,
     "overdue": 3,
     "pendingVerification": 2,
@@ -139,8 +140,8 @@ Each event may also carry `details` (prototype; the backend does not store these
   }
 }
 ```
-**Error Codes:** `401`; `403 FORBIDDEN` not admin.
-**Backend:** not built (prototype only). The API contract in `feature-dependencies.md` says `?from=&to=`; the page sends `?period=`. Decide which before building it.
+**Error Codes:** `401`; `403 FORBIDDEN` not admin; `422 VALIDATION_ERROR` a date that does not exist.
+**Used by:** the Overview, which turns its period menu into `from` (`pages/overview/period.js`).
 
 ---
 

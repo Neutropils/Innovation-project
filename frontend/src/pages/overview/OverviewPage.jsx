@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from '@/components/StateViews'
 import { OfflineBanner, OfflineState, useOfflineLoad } from '@/components/OfflineMode'
 import { initials } from '@/pages/defects/defectDisplay'
 import DueList from './DueList'
+import { PERIODS, periodRange } from './period'
 import DemoScenarioBar, { useScenario } from '@/prototype/DemoScenarioBar'
 
 // Owner: Si Qi
@@ -17,12 +18,10 @@ import DemoScenarioBar, { useScenario } from '@/prototype/DemoScenarioBar'
 // Overview answers "how are we doing and who needs chasing"; the Defects page is the full
 // working list. Every count links to the Defects page with the matching filter.
 
-const PERIODS = [
-  { value: 'week', label: 'This week' },
-  { value: 'month', label: 'This month' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: 'all', label: 'All time' },
-]
+// Starts on "All time": an overdue defect raised last month still needs chasing today.
+// A chosen period narrows defects by the day they were raised, and the links carry it along
+// so the list that opens has the same number of defects as the count.
+const raisedIn = (from) => (from ? `&raisedFrom=${from}` : '')
 
 function greeting(hour = new Date().getHours()) {
   if (hour < 12) return 'Good morning'
@@ -41,7 +40,7 @@ function headline(data) {
   }
   if (data.pendingVerification > 0) return `Nothing overdue. ${plural(data.pendingVerification, 'repair')} waiting for you to verify.`
   if (data.open > 0) return `${plural(data.open, 'open defect')}, none overdue. Contractors are on track.`
-  return 'Nothing open this period. Every lift is clear.'
+  return 'No open defects.'
 }
 
 const TONES = {
@@ -111,7 +110,7 @@ function OpenBar({ open, overdue, max }) {
 
 // One company: name, open count and overdue count. Tap it to see the split by status,
 // each linking to that company's defects in that status.
-function ContractorRow({ c, max }) {
+function ContractorRow({ c, max, from }) {
   const [open, setOpen] = useState(false)
   const panelId = useId()
   return (
@@ -156,7 +155,7 @@ function ContractorRow({ c, max }) {
             {STATUS_PARTS.map(([key, , title]) => (
               <li key={key}>
                 <Link
-                  to={`/defects?contractorId=${c.contractorId}&status=${key}`}
+                  to={`/defects?contractorId=${c.contractorId}&status=${key}${raisedIn(from)}`}
                   className="flex items-center justify-between rounded-lg bg-card px-3 py-2 text-sm ring-1 ring-border transition hover:ring-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="text-muted-foreground">{title}</span>
@@ -166,7 +165,7 @@ function ContractorRow({ c, max }) {
             ))}
           </ul>
           <Link
-            to={`/defects?contractorId=${c.contractorId}&status=active`}
+            to={`/defects?contractorId=${c.contractorId}&status=active${raisedIn(from)}`}
             className="mt-3 inline-flex items-center gap-0.5 text-sm font-semibold text-primary hover:underline dark:text-accent"
           >
             View their defects
@@ -181,10 +180,10 @@ function ContractorRow({ c, max }) {
 export default function OverviewPage() {
   const scenario = useScenario()
   const { user } = useAuth()
-  const [period, setPeriod] = useState('month')
+  const [period, setPeriod] = useState('all')
 
   const fetchOverview = useCallback(
-    () => api.get('/overview', { params: { period } }).then((res) => res.data.data),
+    () => api.get('/overview', { params: periodRange(period) }).then((res) => res.data.data),
     [period]
   )
   // Offline mode: shows the last saved counts with a banner instead of an error
@@ -192,6 +191,7 @@ export default function OverviewPage() {
 
   useEffect(() => { load() }, [load, scenario])
 
+  const { from } = periodRange(period)
   const data = state.data
   const nothingOpen = data && data.open === 0 && data.overdue === 0 && data.pendingVerification === 0
   // Who needs chasing first: most overdue, then biggest backlog
@@ -236,15 +236,16 @@ export default function OverviewPage() {
               <><TileSkeleton /><TileSkeleton /><TileSkeleton /><TileSkeleton /></>
             ) : (
               <>
-                <Tile to="/defects?overdue=true" label="Overdue" value={data.overdue} Icon={AlertTriangle} tone="danger" hint="Chase up" />
-                <Tile to="/defects?status=pending_verification" label="To verify" value={data.pendingVerification} Icon={ClipboardCheck} tone="amber" hint="Review repairs" />
-                <Tile to="/defects?status=active" label="Open defects" value={data.open} Icon={Wrench} hint="View all" />
-                <Tile to="/inspections" label="Inspections" value={data.inspections} Icon={History} hint="History" />
+                <Tile to={`/defects?overdue=true${raisedIn(from)}`} label="Overdue" value={data.overdue} Icon={AlertTriangle} tone="danger" hint="Chase up" />
+                <Tile to={`/defects?status=pending_verification${raisedIn(from)}`} label="To verify" value={data.pendingVerification} Icon={ClipboardCheck} tone="amber" hint="Review repairs" />
+                <Tile to={`/defects?status=active${raisedIn(from)}`} label="Open defects" value={data.open} Icon={Wrench} hint="View all" />
+                <Tile to={from ? `/inspections?from=${from}` : '/inspections'} label="Inspections" value={data.inspections} Icon={History} hint="History" />
               </>
             )}
           </section>
 
-          {state.status === 'ready' && !nothingOpen && <DueList />}
+          {/* Always every open defect, whatever the period. Hides itself when there are none. */}
+          {state.status === 'ready' && <DueList />}
 
           <section aria-labelledby="contractors" className={cn(CARD, 'p-2')}>
             <div className="flex items-end gap-3 border-b border-border/70 px-3 pb-2.5 pt-2">
@@ -270,12 +271,12 @@ export default function OverviewPage() {
               <EmptyState
                 Icon={ShieldCheck}
                 title="All clear"
-                message="No open defects for this period. New ones appear here as soon as an inspection fails an item."
+                message={`No open defects${from ? ' raised in this period' : ''}. New ones appear here as soon as an inspection fails an item.`}
                 className="m-2 border-0"
               />
             ) : (
               <ul className="divide-y divide-border/70">
-                {contractors.map((c) => <ContractorRow key={c.contractorId} c={c} max={mostOpen} />)}
+                {contractors.map((c) => <ContractorRow key={c.contractorId} c={c} max={mostOpen} from={from} />)}
               </ul>
             )}
           </section>

@@ -263,13 +263,13 @@ describe('Prototype defect records', () => {
 
   it('moves the defect between companies in the list and the overview counts', () => {
     const apexBefore = queryDefects({ contractorId: 1 }).length
-    const summitOpenBefore = overview('all').byContractor.find((c) => c.contractorId === 2).open
+    const summitOpenBefore = overview().byContractor.find((c) => c.contractorId === 2).open
 
     expect(assign(81, { contractorId: 2, reason: 'Contract changed' }).status).toBe(200)
 
     expect(queryDefects({ contractorId: 1 })).toHaveLength(apexBefore - 1)
     expect(queryDefects({ contractorId: 2 }).map((d) => d.id)).toContain(81)
-    expect(overview('all').byContractor.find((c) => c.contractorId === 2).open).toBe(summitOpenBefore + 1)
+    expect(overview().byContractor.find((c) => c.contractorId === 2).open).toBe(summitOpenBefore + 1)
     expect(defect(81).status).toBe('in_progress')
   })
 

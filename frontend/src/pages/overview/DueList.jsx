@@ -35,7 +35,7 @@ function Row({ fault }) {
       >
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-semibold leading-snug text-foreground">{fault.part}</span>
-          <span className="block text-xs text-muted-foreground">{fault.liftName} · {fault.contractorName}</span>
+          <span className="block text-xs text-muted-foreground"><span className="font-mono text-foreground/80">{fault.liftCode}</span> · {fault.liftName} · {fault.contractorName}</span>
           <span className={cn('block text-xs first-letter:uppercase', fault.due < 0 ? 'font-semibold text-destructive' : 'text-muted-foreground')}>{dueIn(fault)}</span>
         </span>
         <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden="true" />

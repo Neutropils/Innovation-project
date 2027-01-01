@@ -72,7 +72,7 @@ Actors: **Inspector** (EMS staff on site), **EMS admin** (EMS officer, the `admi
 **Main Flow:**
 1. The user sets filters, a search and/or a due-date range on the Defects page.
 2. Taps Export CSV.
-3. The file has one row per defect on screen: defect number, lift, item, severity, status, contractor, due date and overdue flag.
+3. The file has one row per defect on screen: defect number, lift, item, severity, status, contractor, date raised, due date, overdue flag and date closed. With a company chosen, the file name includes it, ready to send to that company.
 
 **Alternative/Edge-Case Flows:**
 - No defects on screen, or offline: Export is turned off.
@@ -80,11 +80,11 @@ Actors: **Inspector** (EMS staff on site), **EMS admin** (EMS officer, the `admi
 ## Use Case 6 - Check how the contractors are doing (F08.1-F08.4)
 
 **Actor:** EMS admin (the Overview is their home page)
-**Trigger:** Signs in, or picks a period (this week, this month, last 30 days, all time).
+**Trigger:** Signs in, or picks a period (all time to start with, last 7 days, this month, last 30 days).
 **Main Flow:**
 1. Four counts: Overdue, To verify, Open defects, Inspections submitted in the period.
 2. "Companies" lists each company, most overdue first. A bar compares open defects, with the overdue part in red. Tapping a company shows its status breakdown ("2 new · 1 in progress · 1 to verify").
-3. The defect counts, and each status inside a company, link to the Defects page with the matching filter. Inspections links to the inspection history.
+3. The defect counts, and each status inside a company, link to the Defects page with the matching filter and period, so the list has the same number as the count. Inspections links to the inspection history for the period.
 
 **Alternative/Edge-Case Flows:**
 - Screen readers hear a one-line summary of who to chase first.

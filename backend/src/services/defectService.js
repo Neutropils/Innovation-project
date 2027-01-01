@@ -15,19 +15,23 @@
 //
 //   isOverdue(defect, today)  -  true when past due and not closed. A flag, not a status.
 //
+//   listDefects(filters)                  -  filtered list, soonest due first (F02.3, F02.8, F02.9)
+//   exportCsv(filters)                    -  the same list as a CSV report (F05.4, F05.6)
 //   getDefect(defectId, user)             -  one defect for the detail page (F02.2)
 //   getHistory(defectId, user)            -  its defect_events, oldest first (F02.10)
 //   reassign(defectId, { contractorId, reason }, user)  -  admin moves it to another company (F02.4)
 //   A contractor only sees their own company's defects; anyone else's answer 404.
 //
 // Built in the skeleton so everyone can code against real behaviour from day 1.
-// Still Si Qi's to finish: confirm due-date rules with EMS, filters, exports and overview.
+// Overview counts are in overviewService.js. Still to do: confirm the due-date rules with EMS.
+const { Op } = require('sequelize')
 const {
   Defect, DefectEvent, Inspection, InspectionResult, ChecklistItem, Lift, Contractor, User,
 } = require('../models')
 const sequelize = require('../config')
 const { logEvent } = require('./auditService')
 const { appError } = require('../utils')
+const { sgDate, addDays, startOfSgDay } = require('../utils/sgDate')
 
 // Days until due, by severity. PLACEHOLDERS - confirm with EMS (open question in
 // design/feature-dependencies.md). Changing them here changes them everywhere.
@@ -46,17 +50,16 @@ function findTransition(from, to) {
   return TRANSITIONS.find((t) => t.from === from && t.to === to) || null
 }
 
-// 'YYYY-MM-DD' that is SEVERITY_DUE_DAYS[severity] days after `from` (calendar days, UTC).
+// 'YYYY-MM-DD' that is SEVERITY_DUE_DAYS[severity] days after `from` (Singapore calendar days).
 function dueDateFor(severity, from = new Date()) {
   const days = SEVERITY_DUE_DAYS[severity]
   if (days === undefined) throw appError(422, 'VALIDATION_ERROR', `Unknown severity: ${severity}`)
-  const due = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate() + days))
-  return due.toISOString().slice(0, 10)
+  return addDays(sgDate(from), days)
 }
 
 function isOverdue(defect, today = new Date()) {
   if (!defect || defect.status === 'closed') return false
-  return defect.dueDate < today.toISOString().slice(0, 10)
+  return defect.dueDate < sgDate(today)
 }
 
 async function createFromInspection(inspectionId, { transaction } = {}) {
@@ -142,6 +145,7 @@ async function transition(defectId, toStatus, user, { note = null, reason = null
 // ─── Reading one defect and its history ───────────────────────────────────────
 
 const displayId = (id) => `DEF-${String(id).padStart(6, '0')}`
+const inspectionDisplayId = (id) => `INS-${String(id).padStart(6, '0')}`
 
 // A contractor may only see defects assigned to their own company. Answer 404 rather
 // than 403 so another company's defect numbers are not confirmed to exist.
@@ -151,16 +155,39 @@ function assertCanSee(defect, user) {
   }
 }
 
+// Everything toDefectDto() needs, loaded in one query
+const DEFECT_INCLUDE = [
+  { model: Lift, as: 'lift', attributes: ['id', 'liftCode', 'block', 'label', 'street'] },
+  { model: Contractor, as: 'contractor', attributes: ['id', 'name'] },
+  {
+    model: InspectionResult, as: 'result', attributes: ['id'],
+    include: [{ model: ChecklistItem, as: 'item', attributes: ['id', 'code', 'section', 'description'] }],
+  },
+  {
+    model: Inspection, as: 'inspection', attributes: ['id'],
+    include: [{ model: User, as: 'inspector', attributes: ['id', 'name'] }],
+  },
+]
+
+// The one defect shape every endpoint returns (design/siqi/api-documentation.md).
+// `item` is what the inspector typed; `checklistItem` is the official form's item that failed.
 function toDefectDto(d) {
   const lift = d.lift || {}
+  const checklist = d.result?.item
+  const inspector = d.inspection?.inspector
   return {
     id: d.id,
     code: displayId(d.id),
     inspectionId: d.inspectionId,
+    inspectionCode: d.inspectionId ? inspectionDisplayId(d.inspectionId) : null,
+    checklistItem: checklist
+      ? { code: checklist.code, section: checklist.section, text: checklist.description }
+      : null,
+    raisedBy: inspector ? { id: inspector.id, name: inspector.name } : null,
     liftId: d.liftId,
     liftCode: lift.liftCode ?? null,
-    liftName: lift.block ? `Blk ${lift.block} ${lift.street}` : null,
-    item: d.result?.item?.description ?? null,
+    liftName: lift.block ? `Blk ${lift.block} ${lift.label || lift.street}` : null,
+    item: d.description,
     description: d.description,
     location: d.location,
     severity: d.severity,
@@ -175,37 +202,119 @@ function toDefectDto(d) {
 }
 
 async function getDefect(defectId, user) {
-  const defect = await Defect.findByPk(defectId, {
-    include: [
-      { model: Lift, as: 'lift', attributes: ['id', 'liftCode', 'block', 'street'] },
-      { model: Contractor, as: 'contractor', attributes: ['id', 'name'] },
-      {
-        model: InspectionResult, as: 'result', attributes: ['id'],
-        include: [{ model: ChecklistItem, as: 'item', attributes: ['id', 'code', 'description'] }],
-      },
-    ],
-  })
+  const defect = await Defect.findByPk(defectId, { include: DEFECT_INCLUDE })
   assertCanSee(defect, user)
   return toDefectDto(defect)
 }
 
+// ─── List and report (F02.3, F02.8, F02.9, F05.4, F05.6) ──────────────────────
+
+// Inclusive Singapore days -> a condition for a timestamp column; null when neither is set
+function dayRange(from, to) {
+  if (!from && !to) return null
+  return {
+    ...(from && { [Op.gte]: startOfSgDay(from) }),
+    ...(to && { [Op.lt]: startOfSgDay(addDays(to, 1)) }),
+  }
+}
+
+// Filters are combined with AND. status 'active' means "not closed"; dates are inclusive.
+function listWhere({ contractorId, liftId, status, severity, overdue, dueFrom, dueTo, raisedFrom, raisedTo }) {
+  const and = []
+  if (contractorId) and.push({ contractorId })
+  if (liftId) and.push({ liftId })
+  if (severity) and.push({ severity })
+  if (status) and.push({ status: status === 'active' ? { [Op.ne]: 'closed' } : status })
+  if (overdue) and.push({ status: { [Op.ne]: 'closed' }, dueDate: { [Op.lt]: sgDate() } })   // same rule as isOverdue()
+  if (dueFrom) and.push({ dueDate: { [Op.gte]: dueFrom } })
+  if (dueTo) and.push({ dueDate: { [Op.lte]: dueTo } })
+  const raised = dayRange(raisedFrom, raisedTo)
+  if (raised) and.push({ createdAt: raised })
+  return { [Op.and]: and }
+}
+
+// Every word must appear somewhere in the defect, so "apex door" finds Apex Lifts door defects.
+// Same rule as matchesSearch() on the Defects page, so an export has the rows on screen. It runs
+// after the query because defect numbers and lift names are built here, not stored.
+function matchesSearch(d, q) {
+  const words = String(q ?? '').toLowerCase().split(/\s+/).filter(Boolean)
+  const text = [
+    d.code, d.liftCode, d.liftName, d.item, d.contractorName,
+    d.checklistItem?.code, d.checklistItem?.text, d.inspectionCode,
+  ].filter(Boolean).join(' ').toLowerCase()
+  return words.every((w) => text.includes(w))
+}
+
+async function listDefects(filters = {}) {
+  const defects = await Defect.findAll({
+    where: listWhere(filters),
+    include: DEFECT_INCLUDE,
+    order: [['dueDate', 'ASC'], ['id', 'ASC']],
+  })
+  return defects.map(toDefectDto).filter((d) => matchesSearch(d, filters.q))
+}
+
+const CSV_COLUMNS = [
+  ['Defect', (d) => d.code],
+  ['Lift', (d) => d.liftCode],
+  ['Location', (d) => d.liftName],
+  ['Item', (d) => d.item],
+  ['Checklist item', (d) => (d.checklistItem ? `${d.checklistItem.code} ${d.checklistItem.text}` : '')],
+  ['Inspection', (d) => d.inspectionCode],
+  ['Severity', (d) => d.severity],
+  ['Status', (d) => d.status],
+  ['Contractor', (d) => d.contractorName],
+  ['Raised', (d) => sgDate(d.createdAt)],
+  ['Due date', (d) => d.dueDate],
+  ['Overdue', (d) => (d.overdue ? 'yes' : 'no')],
+  ['Closed', (d) => (d.closedAt ? sgDate(d.closedAt) : '')],
+]
+
+// A cell that starts with = + - @ gets an apostrophe, so a spreadsheet never runs typed text
+// as a formula.
+function csvCell(value) {
+  let text = String(value ?? '')
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  return `"${text.replace(/"/g, '""')}"`
+}
+
+async function exportCsv(filters = {}) {
+  const defects = await listDefects(filters)
+  const header = CSV_COLUMNS.map(([name]) => name).join(',')
+  return [header, ...defects.map((d) => CSV_COLUMNS.map(([, read]) => csvCell(read(d))).join(','))].join('\n')
+}
+
 // F02.10: every change to the defect, oldest first. Rows are written by createFromInspection(),
 // transition() and reassign() (and Jerald's actions through transition()).
+// `details` on the "created" entry says where the defect came from; other entries have null.
 async function getHistory(defectId, user) {
-  const defect = await Defect.findByPk(defectId, { attributes: ['id', 'contractorId'] })
+  const defect = await Defect.findByPk(defectId, { include: DEFECT_INCLUDE })
   assertCanSee(defect, user)
+  const d = toDefectDto(defect)
 
   const events = await DefectEvent.findAll({
     where: { defectId },
     include: [{ model: User, as: 'actor', attributes: ['id', 'name', 'role'] }],
     order: [['createdAt', 'ASC'], ['id', 'ASC']],
   })
+  // Only the current company is stored, so once reassigned the first one is left to the notes
+  const reassigned = events.some((e) => e.action === 'reassigned')
+  const createdDetails = {
+    inspectionId: d.inspectionId,
+    inspectionCode: d.inspectionCode,
+    checklistCode: d.checklistItem?.code ?? null,
+    checklistText: d.checklistItem?.text ?? null,
+    severity: d.severity,
+    dueDate: d.dueDate,
+    contractorName: reassigned ? null : d.contractorName,
+  }
   return events.map((e) => ({
     id: e.id,
     action: e.action,
     fromStatus: e.fromStatus,
     toStatus: e.toStatus,
     note: e.note,
+    details: e.action === 'created' ? createdDetails : null,
     createdAt: e.createdAt,
     actor: e.actor ? { id: e.actor.id, name: e.actor.name, role: e.actor.role } : null,
   }))
@@ -257,8 +366,11 @@ module.exports = {
   findTransition,
   dueDateFor,
   isOverdue,
+  dayRange,
   createFromInspection,
   transition,
+  listDefects,
+  exportCsv,
   getDefect,
   getHistory,
   reassign,

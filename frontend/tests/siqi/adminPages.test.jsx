@@ -5,6 +5,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import App from '@/App'
 import api from '@/api'
 import { statusBreakdown } from '@/pages/overview/OverviewPage'
+import { periodRange } from '@/pages/overview/period'
 import { localIso } from '@/pages/defects/defectDisplay'
 import { CONTRACTORS, DEFECTS, EMPTY_OVERVIEW, defectsCsv, isOverdue, overview, queryDefects } from '@/prototype/mockData'
 // Links each demo defect to the inspection and checklist item that found it
@@ -17,7 +18,7 @@ const ok = (data) => Promise.resolve({ data: { success: true, data } })
 
 function serveDemoData() {
   api.get.mockImplementation((url, { params = {} } = {}) => {
-    if (url === '/overview') return ok(overview(params.period))
+    if (url === '/overview') return ok(overview(params))
     if (url === '/defects') return ok(queryDefects(params))
     if (url === '/contractors') return ok(CONTRACTORS)
     return ok([])
@@ -60,7 +61,7 @@ describe('Offline mode', () => {
     goOffline()
     renderAt('/overview')
     expect(await screen.findByText('You’re offline')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Overdue/ })).toHaveTextContent(String(overview('month').overdue))
+    expect(screen.getByRole('link', { name: /Overdue/ })).toHaveTextContent(String(overview().overdue))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -98,6 +99,47 @@ describe('Offline mode', () => {
   })
 })
 
+describe('Overview period', () => {
+  // Raised years ago and still open, so only "All time" includes it
+  const OLD = { ...DEFECTS[0], id: 900, code: 'DEF-000900', status: 'open', createdAt: '2020-01-01', dueDate: '2020-01-15' }
+  beforeEach(() => { DEFECTS.push(OLD) })
+  afterEach(() => { DEFECTS.splice(DEFECTS.indexOf(OLD), 1) })
+
+  it('counts an old overdue defect by default, whatever the date today', async () => {
+    serveDemoData()
+    renderAt('/overview')
+    expect(await screen.findByRole('link', { name: /^Overdue/ })).toHaveTextContent(String(queryDefects({ overdue: 'true' }).length))
+    expect(api.get).toHaveBeenCalledWith('/overview', { params: {} })
+  })
+
+  it('opens a list with the same number of defects as the count', async () => {
+    serveDemoData()
+    renderAt('/overview')
+    await userEvent.selectOptions(await screen.findByLabelText('Period'), 'week')
+    const { from } = periodRange('week')
+    const { open } = overview({ from })
+    expect(open).toBeLessThan(overview().open)
+
+    const tile = await screen.findByRole('link', { name: /^Open defects/ })
+    expect(tile).toHaveTextContent(String(open))
+    expect(tile).toHaveAttribute('href', `/defects?status=active&raisedFrom=${from}`)
+    expect(screen.getByRole('link', { name: /^Inspections.*History/ })).toHaveAttribute('href', `/inspections?from=${from}`)
+
+    await userEvent.click(tile)
+    expect(await screen.findByText(`${open} defects match your filters`)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Remove filter: Raised since/ }))
+    expect(await screen.findByText(`${overview().open} defects match your filters`)).toBeInTheDocument()
+  })
+
+  it('works out the first day of each period', () => {
+    const now = new Date(2027, 0, 2, 9)
+    expect(periodRange('month', now)).toEqual({ from: '2027-01-01' })
+    expect(periodRange('week', now)).toEqual({ from: '2026-12-26' })
+    expect(periodRange('30d', now)).toEqual({ from: '2026-12-03' })
+    expect(periodRange('all', now)).toEqual({})
+  })
+})
+
 describe('Back button', () => {
   it('returns from Defects to the Overview count that opened it', async () => {
     serveDemoData()
@@ -120,7 +162,7 @@ describe('Overview', () => {
   it('shows the counts and the by-contractor table', async () => {
     serveDemoData()
     renderAt('/overview')
-    const counts = overview('month')
+    const counts = overview()
     const overdueTile = await screen.findByRole('link', { name: /Overdue/ })
     expect(overdueTile).toHaveTextContent(String(counts.overdue))
     expect(overdueTile).toHaveAttribute('href', '/defects?overdue=true')
@@ -150,7 +192,7 @@ describe('Overview', () => {
   })
 
   it('shows an all-clear empty state when nothing is open', async () => {
-    api.get.mockImplementation(() => ok(EMPTY_OVERVIEW('month')))
+    api.get.mockImplementation(() => ok(EMPTY_OVERVIEW()))
     renderAt('/overview')
     expect(await screen.findByText('All clear')).toBeInTheDocument()
   })
@@ -214,7 +256,7 @@ describe('prototype defect data', () => {
   })
 
   it('keeps the overview counts consistent with the defect list', () => {
-    const all = overview('all')
+    const all = overview()
     expect(all.open).toBe(queryDefects({ status: 'active' }).length)
     expect(all.byContractor.reduce((n, c) => n + c.open, 0)).toBe(all.open)
   })
@@ -261,7 +303,7 @@ describe('Overview summary', () => {
   it('names the contractor to chase first and lists the most overdue at the top', async () => {
     serveDemoData()
     renderAt('/overview')
-    const counts = overview('month')
+    const counts = overview()
     const worst = [...counts.byContractor].sort((a, b) => b.overdue - a.overdue || b.open - a.open)[0]
     expect(await screen.findByText(new RegExp(`${worst.name} needs chasing first`))).toBeInTheDocument()
     const list = screen.getByRole('region', { name: 'Companies' })
@@ -272,7 +314,7 @@ describe('Overview summary', () => {
 describe('Company bars on the Overview', () => {
   it('scales each bar to the company with the most open defects, with the overdue part in red', async () => {
     const company = (contractorId, name, open, overdue) => ({ contractorId, name, open, overdue, byStatus: {} })
-    const counts = { ...EMPTY_OVERVIEW('month'), open: 9, overdue: 2, byContractor: [company(1, 'Apex Lifts', 3, 2), company(2, 'Orion Lift Services', 6, 0), company(3, 'Summit Elevators', 0, 0)] }
+    const counts = { ...EMPTY_OVERVIEW(), open: 9, overdue: 2, byContractor: [company(1, 'Apex Lifts', 3, 2), company(2, 'Orion Lift Services', 6, 0), company(3, 'Summit Elevators', 0, 0)] }
     api.get.mockImplementation((url) => ok(url === '/overview' ? counts : []))
     renderAt('/overview')
     const row = async (name) => within(await screen.findByRole('button', { name: new RegExp(name) }))
@@ -287,7 +329,7 @@ describe('Company bars on the Overview', () => {
 describe('Overview headline', () => {
   it('names the company at the top of the list when two have the same number overdue', async () => {
     const company = (contractorId, name, open) => ({ contractorId, name, open, overdue: 2, byStatus: {} })
-    const counts = { ...EMPTY_OVERVIEW('month'), open: 9, overdue: 4, byContractor: [company(1, 'Apex Lifts', 3), company(2, 'Orion Lift Services', 6)] }
+    const counts = { ...EMPTY_OVERVIEW(), open: 9, overdue: 4, byContractor: [company(1, 'Apex Lifts', 3), company(2, 'Orion Lift Services', 6)] }
     api.get.mockImplementation((url) => ok(url === '/overview' ? counts : []))
     renderAt('/overview')
     expect(await screen.findByText(/Orion Lift Services needs chasing first/)).toBeInTheDocument()
@@ -394,6 +436,19 @@ describe('Lift search and due-date filters (F02.8, F05.6)', () => {
     }))
   })
 
+  it('names the file after the company when one is chosen', async () => {
+    serveDemoData()
+    URL.createObjectURL = jest.fn(() => 'blob:x')
+    URL.revokeObjectURL = jest.fn()
+    let filename
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { filename = this.download })
+    renderAt('/defects?contractorId=1')
+    await screen.findByRole('button', { name: 'Remove filter: Apex Lifts' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Export CSV' }))
+    expect(filename).toBe(`elev8-defects-apex-lifts-${localIso()}.csv`)
+    click.mockRestore()
+  })
+
   it('warns when "Due from" is after "Due to"', async () => {
     serveDemoData()
     renderAt(`/defects?dueFrom=${dayIso(10)}&dueTo=${dayIso(1)}`)
@@ -417,7 +472,7 @@ describe('Contractor overview by status (F08.3)', () => {
     serveDemoData()
     renderAt('/overview')
     const list = await screen.findByRole('region', { name: 'Companies' })
-    const apex = overview('month').byContractor.find((c) => c.name === 'Apex Lifts')
+    const apex = overview().byContractor.find((c) => c.name === 'Apex Lifts')
     const row = await within(list).findByRole('button', { name: /Apex Lifts/ })
     expect(row).toHaveTextContent(`${apex.open} open`)
     expect(row).toHaveTextContent(`${apex.overdue} overdue`)

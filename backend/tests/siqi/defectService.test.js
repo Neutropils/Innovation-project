@@ -47,7 +47,8 @@ function fullDefect(overrides = {}) {
     closedAt: null,
     lift: { liftCode: 'LIFT-0427', block: '512', street: 'Ang Mo Kio Ave 3' },
     contractor: { name: 'Apex Lifts' },
-    result: { item: { description: 'Door safety edge works' } },
+    result: { item: { code: 'B7', section: 'Lift car', description: 'Door safety edge works' } },
+    inspection: { inspector: { id: 10, name: 'Ivy Tan' } },
     ...overrides,
   }
 }
@@ -67,13 +68,21 @@ describe('getDefect', () => {
       code: 'DEF-000088',
       liftCode: 'LIFT-0427',
       liftName: 'Blk 512 Ang Mo Kio Ave 3',
-      item: 'Door safety edge works',
+      item: 'Door sensor not responding',
+      inspectionCode: 'INS-000040',
+      checklistItem: { code: 'B7', section: 'Lift car', text: 'Door safety edge works' },
+      raisedBy: { id: 10, name: 'Ivy Tan' },
       description: 'Door sensor not responding',
       contractorId: 2,
       contractorName: 'Apex Lifts',
       dueDate: '2000-01-01',
       overdue: true,
     })
+  })
+
+  it('names the lift by its label, like the Lifts page does', async () => {
+    Defect.findByPk.mockResolvedValue(fullDefect({ lift: { liftCode: 'LIFT-0427', block: '512', label: 'Lift A', street: 'Ang Mo Kio Ave 3' } }))
+    await expect(getDefect(88, inspector)).resolves.toMatchObject({ liftName: 'Blk 512 Lift A' })
   })
 
   it('lets a contractor see their own company\'s defect', async () => {
@@ -100,7 +109,7 @@ describe('getHistory', () => {
   ]
 
   it('returns every event oldest first, with who did it', async () => {
-    Defect.findByPk.mockResolvedValue({ id: 88, contractorId: 2 })
+    Defect.findByPk.mockResolvedValue(fullDefect())
     DefectEvent.findAll.mockResolvedValue(events)
 
     const history = await getHistory(88, admin)
@@ -113,8 +122,20 @@ describe('getHistory', () => {
     expect(history[0]).toEqual({
       id: 1, action: 'created', fromStatus: null, toStatus: 'open', note: null,
       createdAt: '2026-11-12T01:14:00Z', actor: { id: 10, name: 'Ivy Tan', role: 'inspector' },
+      details: {
+        inspectionId: 40, inspectionCode: 'INS-000040', checklistCode: 'B7', checklistText: 'Door safety edge works',
+        severity: 'major', dueDate: '2000-01-01',
+        contractorName: null,   // moved since, so today's company is not the one it was raised for
+      },
     })
-    expect(history[1]).toMatchObject({ action: 'reassigned', note: expect.stringContaining('Contract changed') })
+    expect(history[1]).toMatchObject({ action: 'reassigned', details: null, note: expect.stringContaining('Contract changed') })
+  })
+
+  it('names the company on the "raised" entry while it has not moved', async () => {
+    Defect.findByPk.mockResolvedValue(fullDefect())
+    DefectEvent.findAll.mockResolvedValue([events[0]])
+    const [raised] = await getHistory(88, admin)
+    expect(raised.details.contractorName).toBe('Apex Lifts')
   })
 
   it('never returns more about the actor than id, name and role', async () => {
