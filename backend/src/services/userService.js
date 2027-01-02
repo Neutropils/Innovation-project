@@ -22,7 +22,10 @@ function toPublic(user) {
 }
 
 // Creates an account, or with { reset: true } updates the name/role/password of an existing one.
-async function createOrResetUser({ name, email, role, password, reset = false }) {
+// Used by the db:create-user script and the seed. `contractorId` is the lift company of a
+// contractor account: required for that role and cleared for every other (F07.5 - the database
+// refuses a contractor with no company, or anyone else with one).
+async function createOrResetUser({ name, email, role, password, reset = false, contractorId = null }) {
   if (!ROLES.includes(role)) {
     const err = new Error(`Role must be one of: ${ROLES.join(', ')}`)
     err.status = 422
@@ -33,6 +36,12 @@ async function createOrResetUser({ name, email, role, password, reset = false })
     err.status = 422
     throw err
   }
+  if (role === 'contractor' && !contractorId) {
+    const err = new Error('A contractor account belongs to a lift company: add --contractor-id <id of the company>')
+    err.status = 422
+    throw err
+  }
+  const company = role === 'contractor' ? Number(contractorId) : null
   const normalisedEmail = email.trim().toLowerCase()
   const plainPassword = password || generatePassword()
   const hash = await bcrypt.hash(plainPassword, BCRYPT_ROUNDS)
@@ -44,8 +53,8 @@ async function createOrResetUser({ name, email, role, password, reset = false })
     throw err
   }
   const user = existing
-    ? await existing.update({ name, role, password: hash, isActive: true })
-    : await User.create({ name, email: normalisedEmail, role, password: hash })
+    ? await existing.update({ name, role, contractorId: company, password: hash, isActive: true })
+    : await User.create({ name, email: normalisedEmail, role, contractorId: company, password: hash })
 
   return { user: toPublic(user), password: plainPassword, created: !existing }
 }

@@ -6,6 +6,7 @@
 //   --email     required
 //   --name      required
 //   --role      admin | inspector | contractor | member   (default: member)
+//   --contractor-id  the lift company's id - required with --role contractor
 //   --password  optional - a strong random password is generated and printed if omitted
 //   --reset     update name/role/password if the account already exists
 //
@@ -35,6 +36,7 @@ async function main() {
     email: String(args.email),
     name: String(args.name),
     role: String(args.role || 'member'),
+    contractorId: args['contractor-id'] ? Number(args['contractor-id']) : null,
     password: typeof args.password === 'string' ? args.password : undefined,
     reset: Boolean(args.reset),
   })

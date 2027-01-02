@@ -117,3 +117,18 @@ Source: [design/ems-drive-review.md](../../../design/ems-drive-review.md).
 | 92 | loginLimiter.test.js | Successful sign-in | Count starts again |
 | 93 | loginLimiter.test.js | 15 minutes later | Allowed again |
 | 94 | loginLimiter.test.js | Requests refused for a missing field (422) | Not counted |
+
+## Data integrity (F07.5) - dataIntegrity.test.js
+
+| # | Test File | What is Tested | Expected Outcome |
+|---|-----------|---------------|-----------------|
+| 95 | dataIntegrity.test.js | Schema: lifts, inspections, inspection results, defects and sign-offs | Every link is a required foreign key to the right table, with RESTRICT (or CASCADE for a record's own parts) |
+| 96 | dataIntegrity.test.js | Schema: identifiers | `lift_code`, contractor `name`, checklist `code` and a defect's `inspection_result_id` are unique and required |
+| 97 | dataIntegrity.test.js | Schema: answers | One answer per checklist item per inspection |
+| 98 | dataIntegrity.test.js | Integrity migration on clean data | Case-insensitive unique company names; CHECK contractor role = has company; CHECKs on audit record types; company and defect deletes become RESTRICT |
+| 99 | dataIntegrity.test.js | Integrity migration with rows that break a rule | Stops before any change and lists each record to fix |
+| 100 | dataIntegrity.test.js | Integrity migration undo | Old delete rules back; rules and index removed |
+| 101 | dataIntegrity.test.js | Database refuses: duplicate, missing link, CHECK rule | 409 `DUPLICATE`, 409 `LINKED_RECORD`, 422 `INTEGRITY_RULE`; no database details in the answer |
+| 102 | dataIntegrity.test.js | Other database error | Plain 500 |
+| 103 | dataIntegrity.test.js | `createOrResetUser` contractor with no company | 422 naming `--contractor-id`; nothing saved |
+| 104 | dataIntegrity.test.js | Contractor with a company; other role given one; reset to another role | Company saved; null for other roles; cleared on reset |
