@@ -4,19 +4,20 @@ import api from '@/api'
 import { cn } from '@/lib/utils'
 import { CARD } from '@/components/PageHero'
 import { EmptyState } from '@/components/StateViews'
+import { toast } from '@/components/Toast'
 import { contractorSchema } from '@/schemas/admin'
 import {
-  BTN_PRIMARY, CheckboxField, InactivePill, ListStates, Notice, Pill, RecordForm, RecordRow, TextField, toFormValues, useAdminList,
+  BTN_PRIMARY, CheckboxField, InactivePill, ListStates, Pill, RecordForm, RecordRow, TextField, toFormValues, useAdminList,
 } from './adminUi'
 
 // Owner: Kwan - Admin > Contractors: the lift companies (F04.2)
+// A successful save shows as a toast (F06.4); form errors stay under the fields.
 
 const BLANK = { name: '', contactName: '', contactEmail: '', contactPhone: '', isActive: true }
 
 export default function ContractorsTab() {
   const [state, load] = useAdminList('admin:contractors', '/contractors')
   const [editing, setEditing] = useState(null) // null | 'new' | contractor
-  const [notice, setNotice] = useState('')
   const contractors = state.data ?? []
 
   if (editing) {
@@ -30,7 +31,7 @@ export default function ContractorsTab() {
         save={(values) => (isNew ? api.post('/contractors', values) : api.patch(`/contractors/${editing.id}`, values)).then((res) => res.data.data)}
         onSaved={(contractor) => {
           setEditing(null)
-          setNotice(`${contractor.name} ${isNew ? 'added' : 'updated'}.`)
+          toast.success(`${contractor.name} ${isNew ? 'added' : 'updated'}.`)
           load()
         }}
         onCancel={() => setEditing(null)}
@@ -53,10 +54,8 @@ export default function ContractorsTab() {
 
   return (
     <div className="space-y-4">
-      {notice && <Notice onDismiss={() => setNotice('')}>{notice}</Notice>}
-
       <div className="flex justify-end">
-        <button type="button" onClick={() => { setNotice(''); setEditing('new') }} className={cn(BTN_PRIMARY, 'w-full sm:w-auto')}>
+        <button type="button" onClick={() => setEditing('new')} className={cn(BTN_PRIMARY, 'w-full sm:w-auto')}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Add contractor
         </button>
@@ -85,7 +84,7 @@ export default function ContractorsTab() {
                   {!c.isActive && <InactivePill />}
                 </>
               }
-              onEdit={() => { setNotice(''); setEditing(c) }}
+              onEdit={() => setEditing(c)}
               editLabel={`Edit ${c.name}`}
             />
           ))}

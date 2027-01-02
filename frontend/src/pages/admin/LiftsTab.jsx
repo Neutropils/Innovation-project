@@ -5,14 +5,17 @@ import api from '@/api'
 import { cn } from '@/lib/utils'
 import { CARD } from '@/components/PageHero'
 import { EmptyState } from '@/components/StateViews'
+import { isOfflineError } from '@/components/OfflineMode'
+import { toast } from '@/components/Toast'
 import { liftSchema } from '@/schemas/admin'
 import { matchesLift } from '@/pages/lifts/liftDisplay'
 import {
-  BTN_OUTLINE, BTN_PRIMARY, CheckboxField, InactivePill, ListStates, Notice, RecordForm, RecordRow,
+  BTN_OUTLINE, BTN_PRIMARY, CheckboxField, InactivePill, ListStates, RecordForm, RecordRow,
   SearchBox, SelectField, TextField, downloadCsv, toFormValues, useAdminList,
 } from './adminUi'
 
 // Owner: Kwan - Admin > Lifts: the lift register (F04.1), with export (F05.2)
+// Save and export results show as a toast (F06.4); form errors stay under the fields.
 
 const BLANK = { liftCode: '', block: '', label: '', street: '', town: '', postalCode: '', contractorId: '', isActive: true }
 
@@ -20,9 +23,7 @@ export default function LiftsTab({ onOpenTab }) {
   const [state, load] = useAdminList('lifts', '/lifts')
   const [contractors, setContractors] = useState(null) // null while loading
   const [editing, setEditing] = useState(null) // null | 'new' | lift
-  const [notice, setNotice] = useState('')
   const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const q = searchParams.get('q') ?? ''
 
@@ -45,13 +46,16 @@ export default function LiftsTab({ onOpenTab }) {
   }
 
   async function exportCsv() {
-    setExportError('')
     setExporting(true)
     try {
       const res = await api.get('/lifts/export', { responseType: 'text' })
-      downloadCsv(String(res.data), `elev8-lifts-${new Date().toISOString().slice(0, 10)}.csv`)
-    } catch {
-      setExportError('Export failed. Try again in a moment.')
+      const filename = `elev8-lifts-${new Date().toISOString().slice(0, 10)}.csv`
+      downloadCsv(String(res.data), filename)
+      toast.success('Lift register exported', { description: `${all.length} lift${all.length === 1 ? '' : 's'} saved to ${filename}` })
+    } catch (err) {
+      toast.error('Export failed', {
+        description: isOfflineError(err) ? 'You’re offline. Export needs a connection - try again when you reconnect.' : 'Try again in a moment.',
+      })
     } finally {
       setExporting(false)
     }
@@ -70,7 +74,7 @@ export default function LiftsTab({ onOpenTab }) {
         save={(values) => (isNew ? api.post('/lifts', values) : api.patch(`/lifts/${editing.id}`, values)).then((res) => res.data.data)}
         onSaved={(lift) => {
           setEditing(null)
-          setNotice(`${lift.liftCode} ${isNew ? 'added to the register' : 'updated'}.`)
+          toast.success(`${lift.liftCode} ${isNew ? 'added to the register' : 'updated'}.`)
           load()
         }}
         onCancel={() => setEditing(null)}
@@ -102,8 +106,6 @@ export default function LiftsTab({ onOpenTab }) {
 
   return (
     <div className="space-y-4">
-      {notice && <Notice onDismiss={() => setNotice('')}>{notice}</Notice>}
-
       <div className="flex flex-wrap gap-2">
         <SearchBox value={q} onChange={setSearch} label="Search lifts" />
         <button
@@ -116,12 +118,11 @@ export default function LiftsTab({ onOpenTab }) {
           {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
           Export CSV
         </button>
-        <button type="button" onClick={() => { setNotice(''); setEditing('new') }} className={cn(BTN_PRIMARY, 'flex-1 sm:flex-none')}>
+        <button type="button" onClick={() => setEditing('new')} className={cn(BTN_PRIMARY, 'flex-1 sm:flex-none')}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Add lift
         </button>
       </div>
-      {exportError && <p role="alert" className="text-sm text-destructive">{exportError}</p>}
 
       <ListStates state={state} load={load} what="lifts" />
 
@@ -161,7 +162,7 @@ export default function LiftsTab({ onOpenTab }) {
                 title={lift.liftName}
                 lines={[[lift.street, lift.town].filter(Boolean).join(', '), lift.contractorName]}
                 badges={!lift.isActive && <InactivePill />}
-                onEdit={() => { setNotice(''); setEditing(lift) }}
+                onEdit={() => setEditing(lift)}
                 editLabel={`Edit ${lift.liftCode}`}
               />
             ))}

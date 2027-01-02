@@ -4,6 +4,7 @@ import api from '@/api'
 import { cn } from '@/lib/utils'
 import { CARD } from '@/components/PageHero'
 import { EmptyState } from '@/components/StateViews'
+import { toast } from '@/components/Toast'
 import { USER_ROLES, userSchema } from '@/schemas/admin'
 import {
   BTN_PRIMARY, CheckboxField, InactivePill, ListStates, Notice, Pill, RecordForm, RecordRow, SelectField, TextField, toFormValues, useAdminList,
@@ -11,6 +12,8 @@ import {
 
 // Owner: Kwan - Admin > Users: accounts, roles and which lift company a contractor
 // account belongs to (F04.3, F04.5). Accounts are created here, not by self sign-up.
+// An edit is confirmed with a toast (F06.4). A new account is confirmed in a Notice that
+// stays until dismissed, because it holds the one-time password the admin has to copy.
 
 const BLANK = { name: '', email: '', role: '', contractorId: '', isActive: true }
 
@@ -41,7 +44,8 @@ export default function UsersTab() {
         save={(values) => (isNew ? api.post('/users', values) : api.patch(`/users/${editing.id}`, values)).then((res) => res.data.data)}
         onSaved={(user) => {
           setEditing(null)
-          setNotice({ text: `${user.name} ${isNew ? 'added' : 'updated'}.`, password: user.temporaryPassword })
+          if (user.temporaryPassword) setNotice({ text: `${user.name} added.`, password: user.temporaryPassword })
+          else toast.success(`${user.name} ${isNew ? 'added' : 'updated'}.`)
           load()
         }}
         onCancel={() => setEditing(null)}

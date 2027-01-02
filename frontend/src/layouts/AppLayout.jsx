@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks'
 import { NAV_ROUTES } from '@/router/routes'
 import LiftLogo from '@/components/LiftLogo'
 import ProfileMenu from '@/components/ProfileMenu'
+import { Toaster } from '@/components/Toast'
 
 const ROLE_META = {
   admin:      { label: 'Admin',      badge: 'bg-primary/10 text-primary' },
@@ -98,6 +99,9 @@ export default function AppLayout() {
           </NavLink>
         ))}
       </nav>
+
+      {/* Success and error messages after an action (F06.4) - call toast() from any page */}
+      <Toaster />
     </div>
   )
 }

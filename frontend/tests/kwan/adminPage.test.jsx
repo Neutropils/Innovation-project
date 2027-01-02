@@ -18,6 +18,8 @@ afterEach(() => {
 
 const field = (name) => screen.getByLabelText(name)
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }))
+// The toast stack drawn by <Toaster /> in the app shell (F06.4)
+const toasts = () => within(screen.getByRole('region', { name: 'Notifications' }))
 
 async function fillLift({ code = 'LIFT-3001', block = '77', street = 'Lorong Limau', contractor = 'Apex Lifts' } = {}) {
   await userEvent.type(field(/^Lift code/), code)
@@ -84,13 +86,51 @@ describe('Admin page - lifts', () => {
     expect(screen.getByText('Postal code is 6 digits')).toBeInTheDocument()
   })
 
-  it('adds a lift and confirms it', async () => {
+  it('adds a lift and confirms it with a toast', async () => {
     renderAt('/admin')
     await userEvent.click(await screen.findByRole('button', { name: 'Add lift' }))
     await fillLift()
     await save()
-    expect(await screen.findByRole('status')).toHaveTextContent('LIFT-3001 added to the register.')
+    expect(await toasts().findByRole('status')).toHaveTextContent('LIFT-3001 added to the register.')
     expect(await screen.findByText('13 lifts')).toBeInTheDocument()
+  })
+
+  it('confirms an edit with a toast', async () => {
+    renderAt('/admin?q=LIFT-0428')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit LIFT-0428' }))
+    await save()
+    expect(await toasts().findByRole('status')).toHaveTextContent('LIFT-0428 updated.')
+  })
+
+  describe('export', () => {
+    // jsdom can't download files: stub the pieces downloadCsv() uses
+    beforeEach(() => {
+      URL.createObjectURL = jest.fn(() => 'blob:lifts')
+      URL.revokeObjectURL = jest.fn()
+      jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    })
+    afterEach(() => jest.restoreAllMocks())
+
+    it('downloads the register and says how many lifts it holds', async () => {
+      renderAt('/admin')
+      await screen.findByText('12 lifts')
+      await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+      const message = await toasts().findByRole('status')
+      expect(message).toHaveTextContent('Lift register exported')
+      expect(message).toHaveTextContent(/12 lifts saved to elev8-lifts-\d{4}-\d{2}-\d{2}\.csv/)
+      expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled()
+    })
+
+    it('says the export failed, and why when the connection dropped', async () => {
+      renderAt('/admin')
+      await screen.findByText('12 lifts')
+      failReads('offline')
+      await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+      const message = await toasts().findByRole('alert')
+      expect(message).toHaveTextContent('Export failed')
+      expect(message).toHaveTextContent('You’re offline. Export needs a connection')
+      expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled()
+    })
   })
 
   it('shows a duplicate lift code under the field and keeps the form filled in', async () => {
@@ -135,6 +175,14 @@ describe('Admin page - contractors', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Apex Lifts still maintains 4 active lifts. Move them to another contractor first.')
   })
 
+  it('confirms a saved company with a toast', async () => {
+    renderAt('/admin?tab=contractors')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Apex Lifts' }))
+    await userEvent.type(field(/^Contact person/), ' Jr')
+    await save()
+    expect(await toasts().findByRole('status')).toHaveTextContent('Apex Lifts updated.')
+  })
+
   it('shows a duplicate company name under the field', async () => {
     renderAt('/admin?tab=contractors')
     await userEvent.click(await screen.findByRole('button', { name: 'Add contractor' }))
@@ -165,8 +213,17 @@ describe('Admin page - users', () => {
     const notice = await screen.findByRole('status')
     expect(notice).toHaveTextContent('Nora Tech added.')
     expect(notice).toHaveTextContent(/Temporary password: Elev8-\w{6}/)
+    // The password stays on the page in the Notice, not in a toast that fades away
+    expect(toasts().queryByRole('status')).not.toBeInTheDocument()
     const row = (await screen.findByText('Nora Tech')).closest('li')
     expect(within(row).getByText('Summit Elevators')).toBeInTheDocument()
+  })
+
+  it('confirms an edited account with a toast', async () => {
+    renderAt('/admin?tab=users')
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Ivy Tan' }))
+    await save()
+    expect(await toasts().findByRole('status')).toHaveTextContent('Ivy Tan updated.')
   })
 
   it('refuses an email that already has an account', async () => {
