@@ -24,9 +24,9 @@ export function renderAt(path, role = 'admin') {
   )
 }
 
-function answer(method, url, body, empty) {
+function answer(method, url, body, empty, params) {
   const config = { headers: { Authorization: `Bearer ${localStorage.getItem('app_token')}` } }
-  const res = registerRequest(config, { method, path: url, body, empty })
+  const res = registerRequest(config, { method, path: url, body, params, empty })
   if (!res) return Promise.resolve({ data: { success: true, data: [] } })
   if (res.status >= 400) {
     return Promise.reject(Object.assign(new Error(res.body.message), { response: { status: res.status, data: res.body } }))
@@ -35,7 +35,7 @@ function answer(method, url, body, empty) {
 }
 
 export function serveDemoData({ empty = false } = {}) {
-  api.get.mockImplementation((url) => answer('get', url, undefined, empty))
+  api.get.mockImplementation((url, config) => answer('get', url, undefined, empty, config?.params))
   api.post.mockImplementation((url, body) => answer('post', url, body))
   api.patch.mockImplementation((url, body) => answer('patch', url, body))
 }

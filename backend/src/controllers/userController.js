@@ -13,7 +13,7 @@ const listUsers = handle(async (req, res) => success(res, await userService.list
 // The response includes `temporaryPassword` once, for the admin to pass on privately
 const createUser = handle(async (req, res) => {
   const values = await createUserSchema.validate(req.body, YUP_OPTIONS)
-  return created(res, await userService.createUser(values))
+  return created(res, await userService.createUser(values, req.user))
 })
 
 const updateUser = handle(async (req, res) => {

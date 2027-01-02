@@ -107,8 +107,8 @@ export async function mockAdapter(config) {
   const params = config.params ?? {}
   const path = url.split('?')[0]
 
-  // Kwan: lift register, contractors, users and bulk import (reads and saves)
-  const register = registerRequest(config, { method, path, body, empty })
+  // Kwan: lift register, contractors, users, bulk import (reads and saves) and the audit log
+  const register = registerRequest(config, { method, path, body, params, empty })
   if (register) return reply(config, register.status, register.body)
 
   // Records from the register, for the defect and inspection handlers below

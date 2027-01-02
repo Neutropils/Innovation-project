@@ -10,7 +10,15 @@ const sequelize = require('../config')
 const { Lift, Contractor, Inspection, Defect } = require('../models')
 const { isOverdue } = require('./defectService')
 const { checkImport } = require('./liftImport')
+const { logEvent, describeUpdate } = require('./auditService')
 const { appError } = require('../utils')
+
+// Fields named in an audit note when a lift is updated (F07.3)
+const AUDIT_FIELDS = {
+  liftCode: 'Lift code', block: 'Block', label: 'Lift', street: 'Street', town: 'Town', postalCode: 'Postal code', contractorId: 'Contractor',
+}
+// How many lift codes an import's audit note lists before "and N more"
+const IMPORT_NOTE_CODES = 20
 
 // EMS works in Singapore, so "the day of the last check" is a Singapore date whatever
 // time zone the server runs in. en-CA formats dates as YYYY-MM-DD.
@@ -118,19 +126,42 @@ function rethrowDuplicate(err, liftCode) {
   throw err
 }
 
-async function createLift(values) {
+// `actor` is req.user ({ sub, ... }) - who is recorded in the audit log.
+// The lift and its audit entry are saved in one transaction: both or neither.
+async function createLift(values, actor) {
   await assertCodeFree(values.liftCode)
   await assertContractor(values.contractorId)
-  const lift = await Lift.create(values).catch((err) => rethrowDuplicate(err, values.liftCode))
+  const lift = await sequelize.transaction(async (transaction) => {
+    const saved = await Lift.create(values, { transaction }).catch((err) => rethrowDuplicate(err, values.liftCode))
+    await logEvent({ actorId: actor?.sub, action: 'created', recordType: 'lift', recordId: saved.id, recordLabel: saved.liftCode }, { transaction })
+    return saved
+  })
   return getLift(lift.id)
 }
 
-async function updateLift(id, changes) {
+// contractor id -> name, for an audit note that says "Apex Lifts → Summit Elevators" and not "1 → 2"
+async function contractorNames(ids, transaction) {
+  const rows = await Contractor.findAll({ where: { id: ids }, attributes: ['id', 'name'], raw: true, transaction })
+  return new Map(rows.map((c) => [c.id, c.name]))
+}
+
+async function updateLift(id, changes, actor) {
   const lift = await Lift.findByPk(id)
   if (!lift) throw appError(404, 'NOT_FOUND', 'That lift is not in the register.')
   if (changes.liftCode !== undefined && changes.liftCode !== lift.liftCode) await assertCodeFree(changes.liftCode, lift.id)
   if (changes.contractorId !== undefined) await assertContractor(changes.contractorId, lift.contractorId)
-  await lift.update(changes).catch((err) => rethrowDuplicate(err, changes.liftCode ?? lift.liftCode))
+
+  const before = lift.get({ plain: true }) // update() changes `lift` in place, so copy it first
+  await sequelize.transaction(async (transaction) => {
+    await lift.update(changes, { transaction }).catch((err) => rethrowDuplicate(err, changes.liftCode ?? lift.liftCode))
+
+    const movedCompany = changes.contractorId !== undefined && changes.contractorId !== before.contractorId
+    const names = movedCompany ? await contractorNames([before.contractorId, changes.contractorId], transaction) : new Map()
+    const event = describeUpdate(before, changes, AUDIT_FIELDS, (field, value) => (field === 'contractorId' ? names.get(value) ?? value : value))
+    if (event) {
+      await logEvent({ actorId: actor?.sub, ...event, recordType: 'lift', recordId: lift.id, recordLabel: lift.liftCode }, { transaction })
+    }
+  })
   return getLift(lift.id)
 }
 
@@ -161,7 +192,8 @@ async function exportCsv() {
 
 // dryRun (the default) only checks the file. With dryRun false the rows that passed are saved
 // in one transaction - all of them or none - and the rejected rows are reported, not saved.
-async function importLifts({ csv, dryRun = true }) {
+// A saved import is one audit entry naming the file and the lifts it added (a check is not logged).
+async function importLifts({ csv, dryRun = true, filename }, actor) {
   return sequelize.transaction(async (transaction) => {
     const [existing, contractors] = await Promise.all([
       Lift.findAll({ attributes: ['liftCode'], raw: true, transaction }),
@@ -178,6 +210,18 @@ async function importLifts({ csv, dryRun = true }) {
         }
         throw err
       })
+
+      const codes = result.ready.map((r) => r.liftCode)
+      const listed = codes.slice(0, IMPORT_NOTE_CODES).join(', ')
+      const more = codes.length > IMPORT_NOTE_CODES ? ` and ${codes.length - IMPORT_NOTE_CODES} more` : ''
+      const skipped = result.rejected.length > 0 ? ` ${result.rejected.length} row${result.rejected.length === 1 ? '' : 's'} skipped.` : ''
+      await logEvent({
+        actorId: actor?.sub,
+        action: 'imported',
+        recordType: 'import',
+        recordLabel: filename || 'CSV file',
+        note: `Added ${codes.length} lift${codes.length === 1 ? '' : 's'}: ${listed}${more}.${skipped}`,
+      }, { transaction })
     }
     return {
       dryRun,

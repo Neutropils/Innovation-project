@@ -1,8 +1,13 @@
 // Owner: Kwan - the contractor (lift company) register (F04.2, F04.4). No req/res here;
 // controllers/contractorController.js calls these.
 const { Op, fn, col, UniqueConstraintError } = require('sequelize')
+const sequelize = require('../config')
 const { Contractor, Lift } = require('../models')
+const { logEvent, describeUpdate } = require('./auditService')
 const { appError } = require('../utils')
+
+// Fields named in an audit note when a contractor is updated (F07.3)
+const AUDIT_FIELDS = { name: 'Name', contactName: 'Contact person', contactEmail: 'Contact email', contactPhone: 'Contact phone' }
 
 function toApi(contractor, liftCount = 0) {
   return {
@@ -59,16 +64,22 @@ async function assertNameFree(name, exceptId) {
   if (clash && clash.id !== exceptId) throw duplicate(clash.name)
 }
 
-async function createContractor(values) {
+// `actor` is req.user - who is recorded in the audit log. Each save and its audit entry
+// are one transaction.
+async function createContractor(values, actor) {
   await assertNameFree(values.name)
-  const contractor = await Contractor.create(values).catch((err) => {
-    if (err instanceof UniqueConstraintError) throw duplicate(values.name)
-    throw err
+  const contractor = await sequelize.transaction(async (transaction) => {
+    const saved = await Contractor.create(values, { transaction }).catch((err) => {
+      if (err instanceof UniqueConstraintError) throw duplicate(values.name)
+      throw err
+    })
+    await logEvent({ actorId: actor?.sub, action: 'created', recordType: 'contractor', recordId: saved.id, recordLabel: saved.name }, { transaction })
+    return saved
   })
   return toApi(contractor, 0)
 }
 
-async function updateContractor(id, changes) {
+async function updateContractor(id, changes, actor) {
   const contractor = await Contractor.findByPk(id)
   if (!contractor) throw notFound()
   if (changes.name !== undefined) await assertNameFree(changes.name, contractor.id)
@@ -80,9 +91,16 @@ async function updateContractor(id, changes) {
     throw appError(409, 'CONTRACTOR_HAS_LIFTS',
       `${contractor.name} still maintains ${activeLifts} active lift${activeLifts === 1 ? '' : 's'}. Move them to another contractor first.`)
   }
-  await contractor.update(changes).catch((err) => {
-    if (err instanceof UniqueConstraintError) throw duplicate(changes.name)
-    throw err
+  const before = contractor.get({ plain: true })
+  await sequelize.transaction(async (transaction) => {
+    await contractor.update(changes, { transaction }).catch((err) => {
+      if (err instanceof UniqueConstraintError) throw duplicate(changes.name)
+      throw err
+    })
+    const event = describeUpdate(before, changes, AUDIT_FIELDS)
+    if (event) {
+      await logEvent({ actorId: actor?.sub, ...event, recordType: 'contractor', recordId: contractor.id, recordLabel: contractor.name }, { transaction })
+    }
   })
   return toApi(contractor, activeLifts)
 }

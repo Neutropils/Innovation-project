@@ -22,14 +22,14 @@ const getLift = handle(async (req, res) => {
 
 const createLift = handle(async (req, res) => {
   const values = await createLiftSchema.validate(req.body, YUP_OPTIONS)
-  return created(res, await liftService.createLift(values))
+  return created(res, await liftService.createLift(values, req.user))
 })
 
 const updateLift = handle(async (req, res) => {
   const id = parseId(req)
   if (!id) return missing(res)
   const changes = await updateLiftSchema.validate(req.body, YUP_OPTIONS)
-  return success(res, await liftService.updateLift(id, changes))
+  return success(res, await liftService.updateLift(id, changes, req.user))
 })
 
 const exportLifts = handle(async (req, res) => {
@@ -41,8 +41,8 @@ const exportLifts = handle(async (req, res) => {
 })
 
 const importLifts = handle(async (req, res) => {
-  const { csv, dryRun } = await importLiftsSchema.validate(req.body, YUP_OPTIONS)
-  return success(res, await liftService.importLifts({ csv, dryRun }))
+  const { csv, dryRun, filename } = await importLiftsSchema.validate(req.body, YUP_OPTIONS)
+  return success(res, await liftService.importLifts({ csv, dryRun, filename }, req.user))
 })
 
 module.exports = { listLifts, getLift, createLift, updateLift, exportLifts, importLifts }

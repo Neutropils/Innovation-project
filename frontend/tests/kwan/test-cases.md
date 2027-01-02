@@ -89,6 +89,37 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 68 | File with the wrong columns | Names the missing columns |
 | 69 | Every row rejected | Import button disabled; nothing saved |
 
+## auditDisplay.test.js - wording of audit events (F07.3)
+
+| # | What is Tested | Expected Outcome |
+|---|---------------|-----------------|
+| 87 | Lift added by an admin | who "Aisha Rahman", role "Admin", what "added lift LIFT-0427" |
+| 88 | Updated, deactivated, reactivated, imported | "updated contractor …", "deactivated the account …", "reactivated lift …", "imported lifts from …" |
+| 89 | Defect events | "raised DEF-000012 on LIFT-0427", status change with status labels, "set … to Closed", "reassigned …" |
+| 90 | Note | Shown as the detail line |
+| 91 | No actor | "System" |
+| 92 | Unknown action | Underscores become spaces |
+| 93 | Time | Singapore time, "2 Jan 2027, 10:15 am"; past midnight in Singapore shows the next day |
+| 94 | View link | Defect -> `/defects/:id`; lift -> Admin Lifts tab searched for it; none for users and imports |
+
+## auditTab.test.jsx - Admin > Audit tab (F07.3)
+
+| # | What is Tested | Expected Outcome |
+|---|---------------|-----------------|
+| 95 | Open the tab | 8 demo events, newest first, with who, role, what, note and a time element |
+| 96 | View links | Defect event links to the defect; lift event to the lift in the register |
+| 97 | "Show" filter: User accounts | Only the 2 account events; request sends `recordType=user` |
+| 98 | Search `DEF-52`, then `priya` | That defect's event; then Priya Nair's 2 events |
+| 99 | Search with no results | "Nothing matches these filters"; Clear filters brings all 8 back |
+| 100 | To date before From date | Error shown; no request for that range |
+| 101 | Edit and deactivate a lift on the Lifts tab | Newest event "deactivated lift LIFT-0428" with the street change |
+| 102 | Add an account | Newest event names the email and role; the one-time password is not in it |
+| 103 | Import the sample file | Newest event names the file, the 3 lifts and the 4 skipped rows |
+| 104 | 35 events | "30 of 35 events"; Show more loads the last 5 and disappears |
+| 105 | Filter changed while the first request is slow | The older answer is ignored |
+| 106 | Server error, then offline | Error with Try again that loads; offline state saying the log is not saved on the device |
+| 107 | Empty demo scenario | "Nothing recorded yet" |
+
 ## officialChecklist.test.js - the official EMS spot-check form in the prototype
 
 | # | What is Tested | Expected Outcome |
@@ -96,3 +127,9 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 70 | Prototype checklist codes and order | 25 items, A1-A9, B1-B8, C1-C8 in form order, sort order 1-25 |
 | 71 | Prototype checklist sections | Motor room (9), Lift car (8), Hoistway and lift pit (8) |
 | 72 | Demo defects | Every demo defect is linked to an item on the form |
+
+## loginLocked.test.jsx - too many wrong passwords (F07.4)
+
+| # | What is Tested | Expected Outcome |
+|---|---------------|-----------------|
+| 108 | Login answered with 429 | The API's message "Too many failed sign-ins. Try again in 15 minutes." is shown; no token stored |
