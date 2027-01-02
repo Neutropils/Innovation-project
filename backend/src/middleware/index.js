@@ -33,7 +33,7 @@ function authorise(...roles) {
     }
     next()
   }
-  check.roles = roles // lets tests/kwan/routeGuards.test.js check every route's roles
+  check.roles = roles // lets the route-guard test (tests/kwan/dataProtection.test.js) check every route's roles
   return check
 }
 
