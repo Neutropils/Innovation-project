@@ -3,12 +3,27 @@
 const bcrypt = require('bcryptjs')
 const { UniqueConstraintError } = require('sequelize')
 const sequelize = require('../../src/config')
-const { Lift, Contractor, Inspection, Defect, User } = require('../../src/models')
+const { Lift, Contractor, Inspection, Defect, User, DefectEvent } = require('../../src/models')
 const liftService = require('../../src/services/liftService')
 const contractorService = require('../../src/services/contractorService')
 const userService = require('../../src/services/userService')
 
+// Every save runs in a transaction ('tx' here) and writes an audit row (F07.3).
+// `audit` is the audit table's create(): each test can check what was logged.
+const ADMIN_ACTOR = { sub: 3, role: 'admin' }
+let audit
+beforeEach(() => {
+  jest.spyOn(sequelize, 'transaction').mockImplementation(async (fn) => fn('tx'))
+  audit = jest.spyOn(DefectEvent, 'create').mockResolvedValue({})
+})
 afterEach(() => jest.restoreAllMocks())
+
+// The one audit row written, without the transaction argument
+const logged = () => {
+  expect(audit).toHaveBeenCalledTimes(1)
+  expect(audit.mock.calls[0][1]).toEqual({ transaction: 'tx' }) // same transaction as the change
+  return audit.mock.calls[0][0]
+}
 
 // A stand-in for a Sequelize instance: plain fields plus update() and get()
 function row(fields) {
@@ -73,22 +88,33 @@ describe('liftService', () => {
       await expect(liftService.createLift(NEW)).rejects.toMatchObject({ status: 422, message: 'That contractor is inactive. Choose an active one.' })
     })
 
-    it('turns a code saved by someone else at the same moment into the same 409', async () => {
+    it('turns a code saved by someone else at the same moment into the same 409, and logs nothing', async () => {
       jest.spyOn(Lift, 'findOne').mockResolvedValue(null)
       jest.spyOn(Contractor, 'findByPk').mockResolvedValue(APEX)
       jest.spyOn(Lift, 'create').mockRejectedValue(new UniqueConstraintError({}))
       await expect(liftService.createLift(NEW)).rejects.toMatchObject({ status: 409, code: 'DUPLICATE_LIFT_CODE' })
+      expect(audit).not.toHaveBeenCalled()
     })
 
     it('saves the lift and returns it as the list shows it', async () => {
       jest.spyOn(Lift, 'findOne').mockResolvedValue(null)
       jest.spyOn(Contractor, 'findByPk').mockResolvedValue(APEX)
-      const create = jest.spyOn(Lift, 'create').mockResolvedValue({ id: 20 })
+      const create = jest.spyOn(Lift, 'create').mockResolvedValue({ id: 20, liftCode: 'LIFT-1001' })
       jest.spyOn(Lift, 'findByPk').mockResolvedValue(row({ ...NEW, id: 20, isActive: true, contractor: APEX }))
       stubActivity()
-      const lift = await liftService.createLift(NEW)
-      expect(create).toHaveBeenCalledWith(NEW)
+      const lift = await liftService.createLift(NEW, ADMIN_ACTOR)
+      expect(create).toHaveBeenCalledWith(NEW, { transaction: 'tx' })
       expect(lift).toMatchObject({ id: 20, liftCode: 'LIFT-1001', contractorName: 'Apex Lifts', openDefects: 0 })
+    })
+
+    it('logs who added the lift, in the same transaction', async () => {
+      jest.spyOn(Lift, 'findOne').mockResolvedValue(null)
+      jest.spyOn(Contractor, 'findByPk').mockResolvedValue(APEX)
+      jest.spyOn(Lift, 'create').mockResolvedValue({ id: 20, liftCode: 'LIFT-1001' })
+      jest.spyOn(Lift, 'findByPk').mockResolvedValue(row({ ...NEW, id: 20, isActive: true, contractor: APEX }))
+      stubActivity()
+      await liftService.createLift(NEW, ADMIN_ACTOR)
+      expect(logged()).toMatchObject({ actorId: 3, action: 'created', recordType: 'lift', recordId: 20, recordLabel: 'LIFT-1001', defectId: null })
     })
   })
 
@@ -104,7 +130,7 @@ describe('liftService', () => {
       jest.spyOn(Contractor, 'findByPk').mockResolvedValue({ id: 1, isActive: false })
       stubActivity()
       await liftService.updateLift(7, { contractorId: 1, block: '513' })
-      expect(lift.update).toHaveBeenCalledWith({ contractorId: 1, block: '513' })
+      expect(lift.update).toHaveBeenCalledWith({ contractorId: 1, block: '513' }, { transaction: 'tx' })
     })
 
     it('refuses to move a lift to an inactive contractor', async () => {
@@ -121,6 +147,35 @@ describe('liftService', () => {
       await liftService.updateLift(7, { liftCode: 'LIFT-0427', isActive: false })
       expect(findOne).not.toHaveBeenCalled()
       expect(lift.isActive).toBe(false)
+    })
+
+    describe('audit log', () => {
+      it('logs a deactivation as its own action', async () => {
+        jest.spyOn(Lift, 'findByPk').mockResolvedValue(row({ ...LIFT, contractor: APEX }))
+        stubActivity()
+        await liftService.updateLift(7, { isActive: false }, ADMIN_ACTOR)
+        expect(logged()).toMatchObject({ actorId: 3, action: 'deactivated', recordType: 'lift', recordId: 7, recordLabel: 'LIFT-0427', note: null })
+      })
+
+      it('names the old and new company when a lift moves contractor', async () => {
+        jest.spyOn(Lift, 'findByPk').mockResolvedValue(row({ ...LIFT, contractor: APEX }))
+        jest.spyOn(Contractor, 'findByPk').mockResolvedValue({ id: 2, isActive: true })
+        jest.spyOn(Contractor, 'findAll').mockResolvedValue([APEX, { id: 2, name: 'Summit Elevators' }])
+        stubActivity()
+        await liftService.updateLift(7, { contractorId: 2, street: 'Hougang Ave 12' }, ADMIN_ACTOR)
+        expect(logged()).toMatchObject({
+          action: 'updated',
+          note: 'Street: Hougang Ave 10 → Hougang Ave 12; Contractor: Apex Lifts → Summit Elevators',
+        })
+      })
+
+      it('logs nothing when a save changes nothing', async () => {
+        jest.spyOn(Lift, 'findByPk').mockResolvedValue(row({ ...LIFT, contractor: APEX }))
+        jest.spyOn(Contractor, 'findByPk').mockResolvedValue(APEX)
+        stubActivity()
+        await liftService.updateLift(7, { block: '512', contractorId: 1, isActive: true }, ADMIN_ACTOR)
+        expect(audit).not.toHaveBeenCalled()
+      })
     })
   })
 
@@ -140,18 +195,37 @@ describe('liftService', () => {
     const CSV = 'lift_code,block,lift,street,contractor\nlift-1001,221,Lift A,Bishan St 23,apex lifts\nLIFT-0427,512,Lift A,Hougang Ave 10,Apex Lifts'
 
     beforeEach(() => {
-      jest.spyOn(sequelize, 'transaction').mockImplementation(async (fn) => fn('tx'))
       jest.spyOn(Lift, 'findAll').mockResolvedValue([{ liftCode: 'LIFT-0427' }])
       jest.spyOn(Contractor, 'findAll').mockResolvedValue([APEX])
     })
 
-    it('only checks the file on a dry run', async () => {
+    it('only checks the file on a dry run, and logs nothing', async () => {
       const bulkCreate = jest.spyOn(Lift, 'bulkCreate')
       const result = await liftService.importLifts({ csv: CSV, dryRun: true })
       expect(result).toMatchObject({ dryRun: true, total: 2, accepted: 1 })
       expect(result.fixes.map((f) => f.field)).toEqual(['lift_code'])
       expect(result.rejected[0].reason).toBe('LIFT-0427 is already in the register')
       expect(bulkCreate).not.toHaveBeenCalled()
+      expect(audit).not.toHaveBeenCalled()
+    })
+
+    it('logs a saved import as one entry naming the file, the lifts added and the rows skipped', async () => {
+      jest.spyOn(Lift, 'bulkCreate').mockResolvedValue([])
+      await liftService.importLifts({ csv: CSV, dryRun: false, filename: 'bishan.csv' }, ADMIN_ACTOR)
+      expect(logged()).toMatchObject({
+        actorId: 3, action: 'imported', recordType: 'import', recordId: null, recordLabel: 'bishan.csv',
+        note: 'Added 1 lift: LIFT-1001. 1 row skipped.',
+      })
+    })
+
+    it('lists the first 20 lift codes of a large import, then how many more', async () => {
+      jest.spyOn(Lift, 'findAll').mockResolvedValue([])
+      jest.spyOn(Lift, 'bulkCreate').mockResolvedValue([])
+      const rows = Array.from({ length: 23 }, (_, i) => `LIFT-${String(3000 + i)},1,,Some St,Apex Lifts`)
+      await liftService.importLifts({ csv: ['lift_code,block,lift,street,contractor', ...rows].join('\n'), dryRun: false }, ADMIN_ACTOR)
+      const { note, recordLabel } = logged()
+      expect(recordLabel).toBe('CSV file')
+      expect(note).toMatch(/^Added 23 lifts: LIFT-3000, LIFT-3001, .*LIFT-3019 and 3 more\.$/)
     })
 
     it('saves only the rows that passed, in one transaction', async () => {
@@ -217,8 +291,34 @@ describe('contractorService', () => {
     const apex = row(APEX)
     jest.spyOn(Contractor, 'findByPk').mockResolvedValue(apex)
     jest.spyOn(Lift, 'findAll').mockResolvedValue([])
-    const result = await contractorService.updateContractor(1, { isActive: false })
+    const result = await contractorService.updateContractor(1, { isActive: false }, ADMIN_ACTOR)
     expect(result).toMatchObject({ isActive: false, liftCount: 0 })
+    expect(logged()).toMatchObject({ actorId: 3, action: 'deactivated', recordType: 'contractor', recordId: 1, recordLabel: 'Apex Lifts' })
+  })
+
+  it('logs a new contractor', async () => {
+    jest.spyOn(Contractor, 'findOne').mockResolvedValue(null)
+    jest.spyOn(Contractor, 'create').mockResolvedValue(row({ id: 5, name: 'Skyline Lifts', isActive: true }))
+    await contractorService.createContractor({ name: 'Skyline Lifts' }, ADMIN_ACTOR)
+    expect(logged()).toMatchObject({ actorId: 3, action: 'created', recordType: 'contractor', recordId: 5, recordLabel: 'Skyline Lifts' })
+  })
+
+  it('logs a renamed contractor under its new name, with the old one in the note', async () => {
+    jest.spyOn(Contractor, 'findByPk').mockResolvedValue(row({ ...APEX, contactPhone: null }))
+    jest.spyOn(Contractor, 'findOne').mockResolvedValue(null)
+    jest.spyOn(Lift, 'findAll').mockResolvedValue([])
+    await contractorService.updateContractor(1, { name: 'Apex Lift Services', contactPhone: '6123 4501' }, ADMIN_ACTOR)
+    expect(logged()).toMatchObject({
+      action: 'updated', recordLabel: 'Apex Lift Services',
+      note: 'Name: Apex Lifts → Apex Lift Services; Contact phone: (blank) → 6123 4501',
+    })
+  })
+
+  it('logs nothing when a refused deactivation saves nothing', async () => {
+    jest.spyOn(Contractor, 'findByPk').mockResolvedValue(row(APEX))
+    jest.spyOn(Lift, 'findAll').mockResolvedValue([{ contractorId: 1, count: '2' }])
+    await expect(contractorService.updateContractor(1, { isActive: false }, ADMIN_ACTOR)).rejects.toMatchObject({ status: 409 })
+    expect(audit).not.toHaveBeenCalled()
   })
 })
 
@@ -231,14 +331,28 @@ describe('userService', () => {
 
   it('creates an account with a hashed one-time password and returns the password once', async () => {
     jest.spyOn(User, 'findOne').mockResolvedValue(null)
-    const create = jest.spyOn(User, 'create').mockResolvedValue({ id: 9 })
+    const create = jest.spyOn(User, 'create').mockResolvedValue({ id: 9, email: 'ivy@ems.example' })
     jest.spyOn(User, 'findByPk').mockResolvedValue(row({ id: 9, name: 'Ivy Tan', email: 'ivy@ems.example', role: 'inspector', contractorId: null, isActive: true }))
-    const user = await userService.createUser({ name: 'Ivy Tan', email: 'ivy@ems.example', role: 'inspector', contractorId: 3 })
+    const user = await userService.createUser({ name: 'Ivy Tan', email: 'ivy@ems.example', role: 'inspector', contractorId: 3 }, ADMIN)
 
     expect(user.temporaryPassword).toMatch(/^\w{4}-\w{4}-\w{4}-\w{4}$/)
     expect(bcrypt.hash).toHaveBeenCalledWith(user.temporaryPassword, 12)
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ password: 'hashed', contractorId: null }))   // not a contractor, so no company
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ password: 'hashed', contractorId: null }), { transaction: 'tx' })   // not a contractor, so no company
     expect(user).not.toHaveProperty('password')
+  })
+
+  it('logs a new account with its role and company, and never its password', async () => {
+    jest.spyOn(User, 'findOne').mockResolvedValue(null)
+    jest.spyOn(Contractor, 'findByPk').mockResolvedValue({ id: 2 })
+    jest.spyOn(Contractor, 'findAll').mockResolvedValue([{ id: 2, name: 'Summit Elevators' }])
+    jest.spyOn(User, 'create').mockResolvedValue({ id: 9, email: 'nora@summit.example' })
+    jest.spyOn(User, 'findByPk').mockResolvedValue(row({ id: 9, name: 'Nora', email: 'nora@summit.example', role: 'contractor', contractorId: 2, isActive: true }))
+    const user = await userService.createUser({ name: 'Nora', email: 'nora@summit.example', role: 'contractor', contractorId: 2 }, ADMIN)
+
+    const entry = logged()
+    expect(entry).toMatchObject({ actorId: 1, action: 'created', recordType: 'user', recordId: 9, recordLabel: 'nora@summit.example', note: 'Role: contractor (Summit Elevators)' })
+    expect(JSON.stringify(entry)).not.toContain(user.temporaryPassword)
+    expect(JSON.stringify(entry)).not.toContain('hashed')
   })
 
   it('refuses an email that already has an account', async () => {
@@ -264,8 +378,13 @@ describe('userService', () => {
   it('unlinks the lift company when a contractor account becomes an inspector', async () => {
     const user = row({ id: 5, role: 'contractor', contractorId: 2, email: 'p@summit.example', isActive: true })
     jest.spyOn(User, 'findByPk').mockResolvedValue(user)
+    jest.spyOn(Contractor, 'findAll').mockResolvedValue([{ id: 2, name: 'Summit Elevators' }])
     await userService.updateUser(5, { role: 'inspector' }, ADMIN)
-    expect(user.update).toHaveBeenCalledWith({ role: 'inspector', contractorId: null })
+    expect(user.update).toHaveBeenCalledWith({ role: 'inspector', contractorId: null }, { transaction: 'tx' })
+    expect(logged()).toMatchObject({
+      actorId: 1, action: 'updated', recordType: 'user', recordId: 5, recordLabel: 'p@summit.example',
+      note: 'Role: contractor → inspector; Lift company: Summit Elevators → (blank)',
+    })
   })
 
   it('keeps a contractor account on its company when only the name changes', async () => {
@@ -273,7 +392,14 @@ describe('userService', () => {
     jest.spyOn(User, 'findByPk').mockResolvedValue(user)
     jest.spyOn(Contractor, 'findByPk').mockResolvedValue({ id: 2 })
     await userService.updateUser(5, { name: 'Priya N.' }, ADMIN)
-    expect(user.update).toHaveBeenCalledWith({ name: 'Priya N.', role: 'contractor', contractorId: 2 })
+    expect(user.update).toHaveBeenCalledWith({ name: 'Priya N.', role: 'contractor', contractorId: 2 }, { transaction: 'tx' })
+  })
+
+  it('logs a deactivated account as its own action', async () => {
+    const user = row({ id: 4, name: 'Darren Ong', role: 'inspector', contractorId: null, email: 'darren@ems.example', isActive: true })
+    jest.spyOn(User, 'findByPk').mockResolvedValue(user)
+    await userService.updateUser(4, { isActive: false }, ADMIN)
+    expect(logged()).toMatchObject({ actorId: 1, action: 'deactivated', recordType: 'user', recordId: 4, note: null })
   })
 
   it('answers 404 for an unknown account', async () => {

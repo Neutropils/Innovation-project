@@ -12,6 +12,7 @@ router.use('/auth', authRoutes)
 router.use('/lifts', require('./liftRoutes'))
 router.use('/contractors', require('./contractorRoutes'))
 router.use('/users', require('./userRoutes'))
+router.use('/audit-events', require('./auditRoutes'))   // F07.3 audit log (admin)
 
 // ─── Kandha: inspections ──────────────────────────────────────────────────────
 const inspectionRoutes = require('./inspectionRoutes')
