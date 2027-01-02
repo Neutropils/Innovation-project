@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { Building2, HardHat, ShieldCheck, Upload, Users } from 'lucide-react'
+import { Building2, HardHat, History, ShieldCheck, Upload, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import PageHero, { PageShell } from '@/components/PageHero'
 import DemoScenarioBar from '@/prototype/DemoScenarioBar'
@@ -7,12 +7,14 @@ import LiftsTab from './LiftsTab'
 import ContractorsTab from './ContractorsTab'
 import UsersTab from './UsersTab'
 import ImportTab from './ImportTab'
+import AuditTab from './AuditTab'
 
 // Owner: Kwan
-// Features: F04.1-F04.5 lift, contractor and user records, F05.1/F05.2/F05.5 bulk lift import
+// Features: F04.1-F04.5 lift, contractor and user records, F05.1/F05.2/F05.5 bulk lift import,
+// F07.3 audit log
 // Wireframe: design/screens.md "Admin" - only reachable by the admin role (see RoleRoute in App.jsx)
 //
-// One page with four tabs instead of four pages ("fewer pages" in the 12b brief).
+// One page with five tabs instead of five pages ("fewer pages" in the 12b brief).
 // The open tab lives in the URL (?tab=) so the back button and links from other pages work.
 
 const TABS = [
@@ -20,6 +22,7 @@ const TABS = [
   { id: 'contractors', label: 'Contractors', Icon: HardHat, Panel: ContractorsTab },
   { id: 'users', label: 'Users', Icon: Users, Panel: UsersTab },
   { id: 'import', label: 'Import', Icon: Upload, Panel: ImportTab },
+  { id: 'audit', label: 'Audit', Icon: History, Panel: AuditTab },
 ]
 
 export default function AdminPage() {
@@ -32,10 +35,10 @@ export default function AdminPage() {
   return (
     <PageShell>
       <PageHero Icon={ShieldCheck} eyebrow="EMS admin" title="Admin">
-        <p>Lift register, lift companies, user accounts and bulk import.</p>
+        <p>Lift register, lift companies, user accounts, bulk import and the audit log.</p>
       </PageHero>
 
-      <div role="tablist" aria-label="Admin sections" className="grid grid-cols-4 gap-1 rounded-2xl border border-border bg-card p-1 shadow-sm">
+      <div role="tablist" aria-label="Admin sections" className="grid grid-cols-5 gap-1 rounded-2xl border border-border bg-card p-1 shadow-sm">
         {TABS.map(({ id, label, Icon }) => {
           const selected = id === tab.id
           return (

@@ -89,7 +89,7 @@ Every cross-team call goes through one of these. They already work in the skelet
 | `defectService.createFromInspection(inspectionId, { transaction })` | Si Qi | Kandha's submit | Works: one `open` defect per failed item, lift's contractor, due date from severity, safe to call twice |
 | `defectService.transition(defectId, toStatus, user, { note, reason, transaction })` | Si Qi | Jerald's acknowledge, update, sign-off and verify | Works: enforces the status table, role and company, logs history |
 | `defectService.isOverdue(defect, today)` | Si Qi | Everyone (backend) | Works |
-| `auditService.logEvent({ defectId, actorId, action, fromStatus, toStatus, note }, { transaction })` | Kwan | Si Qi's `transition()`, anyone recording history | Works |
+| `auditService.logEvent({ defectId, actorId, action, fromStatus, toStatus, note }, { transaction })` | Kwan | Si Qi's `transition()`, anyone recording history | Works. Also takes `recordType`, `recordId`, `recordLabel` for non-defect records (F07.3); calls with only `defectId` are unchanged |
 | `attachmentService.storePhoto(...)` + `createAttachment(...)` | Jerald | Kandha (checklist photos) | `storePhoto` is a stub returning a placeholder URL |
 | `<StatusBadge status dueDate />` | Si Qi | Kandha, Jerald | Works, including the Overdue pill |
 | `<PhotoUpload onUploaded label />` | Jerald | Kandha | Stub: disabled button |
@@ -114,6 +114,7 @@ Every endpoint below is mounted and role-guarded in the skeleton, and answers `5
 | GET | `/api/contractors`, `/api/contractors/:id` | inspector, admin | Kwan | **Built.** List with `liftCount` (active lifts); detail adds `lifts` |
 | POST / PATCH | `/api/contractors`, `/api/contractors/:id` | admin | Kwan | **Built.** 409 `DUPLICATE_CONTRACTOR` (name, ignoring case), 409 `CONTRACTOR_HAS_LIFTS` when deactivating one with active lifts |
 | GET / POST / PATCH | `/api/users`, `/api/users/:id` | admin | Kwan | **Built.** POST returns `temporaryPassword` once. 409 `DUPLICATE_EMAIL`, 422 `CONTRACTOR_REQUIRED`, 409 `CANNOT_DEACTIVATE_SELF` / `CANNOT_CHANGE_OWN_ROLE` |
+| GET | `/api/audit-events?recordType=&from=&to=&q=&page=&pageSize=` | admin | Kwan | **Built.** The audit log (F07.3), newest first: `{ items, total, page, pageSize }`. Each item has `at`, `actor`, `action`, `recordType` (`defect`, `lift`, `contractor`, `user`, `import`), `recordLabel`, `note`. Dates are Singapore days; `q` takes a defect code, lift code, person or name |
 | GET | `/api/checklist-items` | inspector, admin | Kandha | Active items by section |
 | POST | `/api/inspections` | inspector | Kandha | `{ liftId }` -> new draft |
 | GET | `/api/inspections?liftId=&from=&to=` | inspector, admin | Kandha | History |

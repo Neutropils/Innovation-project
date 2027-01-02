@@ -1,7 +1,10 @@
 const crypto = require('crypto')
 const bcrypt = require('bcryptjs')
 const { UniqueConstraintError } = require('sequelize')
+const sequelize = require('../config')
 const { User, Contractor, ROLES } = require('../models')
+const { logEvent, describeUpdate } = require('./auditService')
+const { revokeSessions } = require('./sessionService')
 const { appError } = require('../utils')
 
 const BCRYPT_ROUNDS = 12
@@ -19,7 +22,10 @@ function toPublic(user) {
 }
 
 // Creates an account, or with { reset: true } updates the name/role/password of an existing one.
-async function createOrResetUser({ name, email, role, password, reset = false }) {
+// Used by the db:create-user script and the seed. `contractorId` is the lift company of a
+// contractor account: required for that role and cleared for every other (F07.5 - the database
+// refuses a contractor with no company, or anyone else with one).
+async function createOrResetUser({ name, email, role, password, reset = false, contractorId = null }) {
   if (!ROLES.includes(role)) {
     const err = new Error(`Role must be one of: ${ROLES.join(', ')}`)
     err.status = 422
@@ -30,6 +36,12 @@ async function createOrResetUser({ name, email, role, password, reset = false })
     err.status = 422
     throw err
   }
+  if (role === 'contractor' && !contractorId) {
+    const err = new Error('A contractor account belongs to a lift company: add --contractor-id <id of the company>')
+    err.status = 422
+    throw err
+  }
+  const company = role === 'contractor' ? Number(contractorId) : null
   const normalisedEmail = email.trim().toLowerCase()
   const plainPassword = password || generatePassword()
   const hash = await bcrypt.hash(plainPassword, BCRYPT_ROUNDS)
@@ -41,8 +53,8 @@ async function createOrResetUser({ name, email, role, password, reset = false })
     throw err
   }
   const user = existing
-    ? await existing.update({ name, role, password: hash, isActive: true })
-    : await User.create({ name, email: normalisedEmail, role, password: hash })
+    ? await existing.update({ name, role, contractorId: company, password: hash, isActive: true })
+    : await User.create({ name, email: normalisedEmail, role, contractorId: company, password: hash })
 
   return { user: toPublic(user), password: plainPassword, created: !existing }
 }
@@ -65,6 +77,15 @@ function toApi(user) {
 }
 
 const notFound = () => appError(404, 'NOT_FOUND', 'That account no longer exists.')
+
+// Fields named in an audit note when an account is updated (F07.3). The password is never
+// listed: the log says an account changed, not its secrets.
+const AUDIT_FIELDS = { name: 'Name', email: 'Email', role: 'Role', contractorId: 'Lift company' }
+
+async function contractorNames(ids, transaction) {
+  const rows = await Contractor.findAll({ where: { id: ids.filter(Boolean) }, attributes: ['id', 'name'], raw: true, transaction })
+  return new Map(rows.map((c) => [c.id, c.name]))
+}
 
 async function findUser(id) {
   const user = await User.findByPk(id, { include: [CONTRACTOR_INCLUDE] })
@@ -97,13 +118,27 @@ async function listUsers() {
 
 // Creates an account with a one-time password. The password is returned once, for the admin to
 // pass on privately - it is never stored or shown again.
-async function createUser({ name, email, role, contractorId, isActive = true }) {
+// `actor` is req.user - who is recorded in the audit log. The account and its audit entry are
+// one transaction.
+async function createUser({ name, email, role, contractorId, isActive = true }, actor) {
   await assertEmailFree(email)
   const linkedContractor = await contractorFor(role, contractorId)
   const temporaryPassword = generatePassword()
   const password = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS)
-  const user = await User.create({ name, email, role, contractorId: linkedContractor, isActive, password })
-    .catch((err) => rethrowDuplicate(err, email))
+  const user = await sequelize.transaction(async (transaction) => {
+    const saved = await User.create({ name, email, role, contractorId: linkedContractor, isActive, password }, { transaction })
+      .catch((err) => rethrowDuplicate(err, email))
+    const company = linkedContractor ? (await contractorNames([linkedContractor], transaction)).get(linkedContractor) : null
+    await logEvent({
+      actorId: actor?.sub,
+      action: 'created',
+      recordType: 'user',
+      recordId: saved.id,
+      recordLabel: saved.email,
+      note: `Role: ${role}${company ? ` (${company})` : ''}`,
+    }, { transaction })
+    return saved
+  })
   return { ...toApi(await findUser(user.id)), temporaryPassword }
 }
 
@@ -124,7 +159,24 @@ async function updateUser(id, changes, actor) {
   const contractorId = await contractorFor(role, changes.contractorId !== undefined ? changes.contractorId : user.contractorId)
   const { name, email, isActive } = changes
   const values = Object.fromEntries(Object.entries({ name, email, role, contractorId, isActive }).filter(([, v]) => v !== undefined))
-  await user.update(values).catch((err) => rethrowDuplicate(err, values.email ?? user.email))
+
+  const before = { name: user.name, email: user.email, role: user.role, contractorId: user.contractorId ?? null, isActive: user.isActive }
+  await sequelize.transaction(async (transaction) => {
+    await user.update(values, { transaction }).catch((err) => rethrowDuplicate(err, values.email ?? user.email))
+    const movedCompany = values.contractorId !== before.contractorId
+    const names = movedCompany ? await contractorNames([before.contractorId, values.contractorId], transaction) : new Map()
+    const event = describeUpdate(before, values, AUDIT_FIELDS, (field, value) => (field === 'contractorId' ? names.get(value) ?? value : value))
+    if (event) {
+      await logEvent({ actorId: actor?.sub, ...event, recordType: 'user', recordId: user.id, recordLabel: user.email }, { transaction })
+    }
+  })
+
+  // F07.4: their token still says the old role or company (or that they may sign in at all),
+  // so end their sessions now instead of when the token expires. Done after the commit, so a
+  // failed save leaves them signed in.
+  const lostAccess = (values.isActive === false && before.isActive) || values.role !== before.role || values.contractorId !== before.contractorId
+  if (lostAccess) revokeSessions(user.id)
+
   return toApi(await findUser(user.id))
 }
 

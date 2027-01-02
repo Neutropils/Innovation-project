@@ -32,7 +32,8 @@ function loginErrorMessage(err) {
   if (!err.response) return 'Cannot reach the server. Check your connection and try again.'
   const { status, data } = err.response
   if (status === 401) return 'Incorrect email or password.'
-  if (status === 403 || status === 422) return data?.message || 'You cannot sign in with this account.'
+  // 429: too many wrong passwords (F07.4) - the API's message says how long to wait
+  if (status === 403 || status === 422 || status === 429) return data?.message || 'You cannot sign in with this account.'
   // A 5xx with no API error code came from a proxy or gateway, not our API - the API is down.
   if (status >= 500 && !data?.code) return 'Cannot reach the server. Check your connection and try again.'
   return 'Something went wrong on our side. Please try again.'

@@ -22,6 +22,9 @@ const VALID_LIFT = { liftCode: 'lift-0427', block: '512', label: 'Lift A', stree
 
 afterEach(() => jest.clearAllMocks())
 
+// The signed-in admin, passed on to each service so the audit log records who made the change (F07.3)
+const SIGNED_IN_ADMIN = expect.objectContaining({ sub: 1, role: 'admin' })
+
 // [method, path, an allowed role, a refused role]
 describe.each([
   ['get', '/api/lifts', 'inspector', 'contractor'],
@@ -69,7 +72,7 @@ describe('lifts', () => {
     expect(res.body.data).toEqual(LIFT)
     expect(liftService.createLift).toHaveBeenCalledWith({
       liftCode: 'LIFT-0427', block: '512', label: 'Lift A', street: 'Hougang Ave 10', town: null, postalCode: '530512', contractorId: 1, isActive: true,
-    })
+    }, SIGNED_IN_ADMIN)
   })
 
   it('refuses a lift with a bad code, no street and no contractor (422, every problem listed)', async () => {
@@ -99,7 +102,7 @@ describe('lifts', () => {
     liftService.updateLift.mockResolvedValue({ ...LIFT, isActive: false })
     const res = await request(app).patch('/api/lifts/7').set(as('admin')).send({ isActive: false })
     expect(res.status).toBe(200)
-    expect(liftService.updateLift).toHaveBeenCalledWith(7, { isActive: false })
+    expect(liftService.updateLift).toHaveBeenCalledWith(7, { isActive: false }, SIGNED_IN_ADMIN)
   })
 
   it('refuses to blank out a required field on update', async () => {
@@ -129,7 +132,7 @@ describe('lifts', () => {
     liftService.importLifts.mockResolvedValue({ dryRun: true, total: 1, accepted: 1, ready: [], fixes: [], rejected: [] })
     const res = await request(app).post('/api/lifts/import').set(as('admin')).send({ filename: 'lifts.csv', csv: 'lift_code\nLIFT-1' })
     expect(res.status).toBe(200)
-    expect(liftService.importLifts).toHaveBeenCalledWith({ csv: 'lift_code\nLIFT-1', dryRun: true })
+    expect(liftService.importLifts).toHaveBeenCalledWith({ filename: 'lifts.csv', csv: 'lift_code\nLIFT-1', dryRun: true }, SIGNED_IN_ADMIN)
   })
 
   it('refuses an import with no file', async () => {
@@ -170,7 +173,7 @@ describe('contractors', () => {
     expect(res.status).toBe(201)
     expect(contractorService.createContractor).toHaveBeenCalledWith({
       name: 'Skyline Lifts', contactName: null, contactEmail: null, contactPhone: null, isActive: true,
-    })
+    }, SIGNED_IN_ADMIN)
   })
 
   it('refuses a bad email and phone number', async () => {
@@ -184,7 +187,7 @@ describe('contractors', () => {
     const res = await request(app).patch('/api/contractors/1').set(as('admin')).send({ isActive: false })
     expect(res.status).toBe(409)
     expect(res.body.code).toBe('CONTRACTOR_HAS_LIFTS')
-    expect(contractorService.updateContractor).toHaveBeenCalledWith(1, { isActive: false })
+    expect(contractorService.updateContractor).toHaveBeenCalledWith(1, { isActive: false }, SIGNED_IN_ADMIN)
   })
 
   it('answers 404 for an unknown contractor', async () => {
@@ -200,7 +203,7 @@ describe('users', () => {
     const res = await request(app).post('/api/users').set(as('admin')).send({ name: 'Ivy Tan', email: ' IVY@EMS.example ', role: 'inspector', contractorId: '' })
     expect(res.status).toBe(201)
     expect(res.body.data.temporaryPassword).toBe('abcd-efgh-jkmn-pqrs')
-    expect(userService.createUser).toHaveBeenCalledWith({ name: 'Ivy Tan', email: 'ivy@ems.example', role: 'inspector', contractorId: null, isActive: true })
+    expect(userService.createUser).toHaveBeenCalledWith({ name: 'Ivy Tan', email: 'ivy@ems.example', role: 'inspector', contractorId: null, isActive: true }, SIGNED_IN_ADMIN)
   })
 
   it('refuses the member role and a bad email', async () => {

@@ -60,9 +60,96 @@ const USER_ROWS = [
 let contractors
 let lifts
 let users
+let auditEvents
+
+// ── Audit log (F07.3) ────────────────────────────────────────────────────────
+// Same shape as GET /api/audit-events. Starts with a week or so of demo history; every save
+// below adds an event, like the backend services do.
+
+const HOUR_MS = 60 * 60 * 1000
+const defectEvent = (id, fields) => {
+  const d = DEFECTS.find((x) => x.id === id)
+  return { recordType: 'defect', recordId: id, recordLabel: d.code, liftCode: d.liftCode, ...fields }
+}
+const AISHA = { id: 3, name: 'Aisha Rahman', role: 'admin' }
+
+// [hours ago, actor, event]
+const AUDIT_ROWS = [
+  [2, { id: 5, name: 'Priya Nair', role: 'contractor' }, defectEvent(66, { action: 'status_change', fromStatus: 'in_progress', toStatus: 'pending_verification', note: 'Replaced the car top netting.' })],
+  [5, { id: 4, name: 'Darren Ong', role: 'inspector' }, defectEvent(52, { action: 'created', toStatus: 'open', note: 'Raised from a failed checklist item.' })],
+  [26, { id: 5, name: 'Priya Nair', role: 'contractor' }, defectEvent(70, { action: 'status_change', fromStatus: 'acknowledged', toStatus: 'in_progress' })],
+  [74, AISHA, { action: 'deactivated', recordType: 'user', recordId: 7, recordLabel: 'weiling.goh@meridian.example' }],
+  [120, AISHA, { action: 'updated', recordType: 'lift', recordId: 12, recordLabel: 'LIFT-0764', note: 'Contractor: Meridian Vertical → Orion Lift Services' }],
+  [216, AISHA, { action: 'imported', recordType: 'import', recordLabel: 'lifts-tampines.csv', note: 'Added 2 lifts: LIFT-0761, LIFT-0764.' }],
+  [290, AISHA, { action: 'created', recordType: 'user', recordId: 4, recordLabel: 'darren.ong@demo.ems', note: 'Role: inspector' }],
+  [480, AISHA, { action: 'created', recordType: 'contractor', recordId: 4, recordLabel: 'Meridian Vertical' }],
+]
+
+function seedAudit() {
+  const now = Date.now()
+  return AUDIT_ROWS.slice().reverse().map(([hoursAgo, actor, fields], i) => ({
+    id: i + 1, at: new Date(now - hoursAgo * HOUR_MS).toISOString(), actor,
+    recordId: null, recordLabel: null, liftCode: null, fromStatus: null, toStatus: null, note: null, ...fields,
+  }))
+}
+
+// The signed-in account from the prototype token, the way the backend reads req.user
+function tokenUser(config) {
+  try {
+    const token = String(config?.headers?.Authorization ?? '').replace(/^Bearer /, '')
+    return JSON.parse(atob(token.split('.')[1]))
+  } catch {
+    return null
+  }
+}
+
+function logAudit(config, fields) {
+  const user = tokenUser(config)
+  auditEvents.push({
+    id: nextId(auditEvents), at: new Date().toISOString(),
+    actor: user ? { id: user.sub, name: user.name, role: user.role } : null,
+    recordId: null, recordLabel: null, liftCode: null, fromStatus: null, toStatus: null, note: null, ...fields,
+  })
+}
+
+// Same rules as the backend's auditService.describeUpdate(): null when nothing changed,
+// isActive is the action, other changed fields go in the note as "Label: old → new".
+const shown = (v) => (v === null || v === undefined || v === '' ? '(blank)' : String(v))
+function describeUpdate(before, after, fields, format = (field, v) => v) {
+  const lines = Object.entries(fields)
+    .filter(([field]) => shown(after[field]) !== shown(before[field]))
+    .map(([field, label]) => `${label}: ${shown(format(field, before[field]))} → ${shown(format(field, after[field]))}`)
+  const activeChanged = after.isActive !== before.isActive
+  if (lines.length === 0 && !activeChanged) return null
+  let action = 'updated'
+  if (activeChanged) action = after.isActive ? 'reactivated' : 'deactivated'
+  return { action, note: lines.length > 0 ? lines.join('; ') : null }
+}
+
+const SG_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Singapore' }) // YYYY-MM-DD
+
+// GET /audit-events with the backend's filters: recordType, q, from, to, page, pageSize
+function listAudit(params = {}, empty = false) {
+  const q = String(params.q ?? '').trim().toLowerCase()
+  const defectMatch = q.match(/^def-?0*(\d+)$/)
+  const matches = (e) => {
+    if (params.recordType && e.recordType !== params.recordType) return false
+    const day = SG_DAY.format(new Date(e.at))
+    if (params.from && day < params.from) return false
+    if (params.to && day > params.to) return false
+    if (defectMatch) return e.recordType === 'defect' && e.recordId === Number(defectMatch[1])
+    if (q) return [e.recordLabel, e.note, e.actor?.name, e.liftCode].some((v) => String(v ?? '').toLowerCase().includes(q))
+    return true
+  }
+  const page = Number(params.page) || 1
+  const pageSize = Number(params.pageSize) || 30
+  const all = empty ? [] : auditEvents.filter(matches).sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id)
+  return ok({ items: all.slice((page - 1) * pageSize, page * pageSize), total: all.length, page, pageSize })
+}
 
 // Back to the demo data (also used by tests).
 export function resetRegister() {
+  auditEvents = seedAudit()
   contractors = CONTRACTORS.map((c) => {
     const [contactName, contactEmail, contactPhone] = CONTACTS[c.id] ?? ['', '', '']
     return { ...c, contactName, contactEmail, contactPhone, isActive: true }
@@ -104,7 +191,9 @@ const invalid = (message) => err(422, 'VALIDATION_ERROR', message)
 
 const LIFT_CODE = /^LIFT-\d{4}$/
 
-function saveLift(body, existing) {
+const LIFT_AUDIT_FIELDS = { liftCode: 'Lift code', block: 'Block', label: 'Lift', street: 'Street', town: 'Town', postalCode: 'Postal code', contractorId: 'Contractor' }
+
+function saveLift(body, existing, config) {
   const liftCode = clean(body.liftCode).toUpperCase()
   const block = clean(body.block)
   const street = clean(body.street)
@@ -123,11 +212,14 @@ function saveLift(body, existing) {
     isActive: body.isActive !== false,
   }
   if (existing) {
+    const event = describeUpdate(existing, fields, LIFT_AUDIT_FIELDS, (field, v) => (field === 'contractorId' ? contractorName(v) : v))
     Object.assign(existing, fields)
+    if (event) logAudit(config, { ...event, recordType: 'lift', recordId: existing.id, recordLabel: existing.liftCode })
     return ok(liftToApi(existing))
   }
   const lift = { id: nextId(lifts), ...fields }
   lifts.push(lift)
+  logAudit(config, { action: 'created', recordType: 'lift', recordId: lift.id, recordLabel: lift.liftCode })
   return ok(liftToApi(lift), 201)
 }
 
@@ -253,13 +345,21 @@ export function checkImport(csv, register = { lifts, contractors }) {
   return { total: rows.length - 1, ready, fixes, rejected }
 }
 
-function importLifts(body) {
+function importLifts(body, config) {
   const result = checkImport(body.csv)
   if (result.error) return err(422, result.error.code, result.error.message)
   const dryRun = body.dryRun !== false
   if (!dryRun) {
     for (const { row, contractorName: _name, ...fields } of result.ready) {
       lifts.push({ id: nextId(lifts), ...fields, isActive: true })
+    }
+    if (result.ready.length > 0) {
+      const codes = result.ready.map((r) => r.liftCode)
+      const skipped = result.rejected.length > 0 ? ` ${result.rejected.length} row${result.rejected.length === 1 ? '' : 's'} skipped.` : ''
+      logAudit(config, {
+        action: 'imported', recordType: 'import', recordLabel: body.filename || 'CSV file',
+        note: `Added ${codes.length} lift${codes.length === 1 ? '' : 's'}: ${codes.join(', ')}.${skipped}`,
+      })
     }
   }
   return ok({ dryRun, total: result.total, accepted: result.ready.length, ready: result.ready, fixes: result.fixes, rejected: result.rejected })
@@ -295,7 +395,9 @@ export const SAMPLE_IMPORTS = {
 
 // ── Contractors ──────────────────────────────────────────────────────────────
 
-function saveContractor(body, existing) {
+const CONTRACTOR_AUDIT_FIELDS = { name: 'Name', contactName: 'Contact person', contactEmail: 'Contact email', contactPhone: 'Contact phone' }
+
+function saveContractor(body, existing, config) {
   const name = clean(body.name)
   if (!name) return invalid('Company name is required.')
   if (contractors.some((c) => c.name.toLowerCase() === name.toLowerCase() && c.id !== existing?.id)) {
@@ -311,17 +413,21 @@ function saveContractor(body, existing) {
   }
   const fields = { name, contactName: clean(body.contactName), contactEmail: clean(body.contactEmail), contactPhone: clean(body.contactPhone), isActive }
   if (existing) {
+    const event = describeUpdate(existing, fields, CONTRACTOR_AUDIT_FIELDS)
     Object.assign(existing, fields)
+    if (event) logAudit(config, { ...event, recordType: 'contractor', recordId: existing.id, recordLabel: existing.name })
     return ok(contractorToApi(existing))
   }
   const contractor = { id: nextId(contractors), ...fields }
   contractors.push(contractor)
+  logAudit(config, { action: 'created', recordType: 'contractor', recordId: contractor.id, recordLabel: contractor.name })
   return ok(contractorToApi(contractor), 201)
 }
 
 // ── Users ────────────────────────────────────────────────────────────────────
 
 const ROLES = ['admin', 'inspector', 'contractor']
+const USER_AUDIT_FIELDS = { name: 'Name', email: 'Email', role: 'Role', contractorId: 'Lift company' }
 
 // The signed-in account, read from the prototype token the same way the backend reads req.user.
 function actorEmail(config) {
@@ -359,19 +465,28 @@ function saveUser(body, existing, config) {
 
   const fields = { name, email, role, contractorId, isActive }
   if (existing) {
+    const event = describeUpdate(existing, fields, USER_AUDIT_FIELDS, (field, v) => (field === 'contractorId' && v ? contractorName(v) : v))
     Object.assign(existing, fields)
+    if (event) logAudit(config, { ...event, recordType: 'user', recordId: existing.id, recordLabel: existing.email })
     return ok(userToApi(existing))
   }
   const user = { id: nextId(users), ...fields }
   users.push(user)
+  // The note names the role and company, never the password
+  logAudit(config, {
+    action: 'created', recordType: 'user', recordId: user.id, recordLabel: user.email,
+    note: `Role: ${role}${contractorId ? ` (${contractorName(contractorId)})` : ''}`,
+  })
   return ok({ ...userToApi(user), temporaryPassword: temporaryPassword() }, 201)
 }
 
 // ── Router ───────────────────────────────────────────────────────────────────
 
-// Answers lift, contractor and user requests; returns null for anything else.
+// Answers lift, contractor, user and audit log requests; returns null for anything else.
 // `empty` is the "Empty" demo scenario: lists come back with no records.
-export function registerRequest(config, { method, path, body = {}, empty = false }) {
+export function registerRequest(config, { method, path, body = {}, params = {}, empty = false }) {
+  if (/\/audit-events$/.test(path) && method === 'get') return listAudit(params, empty)
+
   const [, resource, rest] = path.match(/\/(lifts|contractors|users)(?:\/([\w-]+))?$/) ?? []
   if (!resource) return null
 
@@ -385,7 +500,7 @@ export function registerRequest(config, { method, path, body = {}, empty = false
     return null
   }
   if (resource === 'lifts' && rest === 'export' && method === 'get') return { status: 200, body: empty ? liftsCsv().split('\n')[0] : liftsCsv() }
-  if (resource === 'lifts' && rest === 'import' && method === 'post') return importLifts(body)
+  if (resource === 'lifts' && rest === 'import' && method === 'post') return importLifts(body, config)
 
   const record = list.find((r) => String(r.id) === rest)
   if (!record) return err(404, 'NOT_FOUND', 'That record no longer exists.')

@@ -53,3 +53,82 @@ Source: [design/ems-drive-review.md](../../../design/ems-drive-review.md).
 | 38 | officialChecklist.test.js | `seedChecklist()` on an empty table | All 25 items created, active, sort order 1-25 |
 | 39 | officialChecklist.test.js | `seedChecklist()` with an out-of-date item | Its section, wording, order and active flag are updated to the form |
 | 40 | officialChecklist.test.js | `seedChecklist()` retiring old items | One update sets `isActive = false` on active items not on the form; nothing is deleted |
+
+## Audit log (F07.3) - auditLog.test.js and registerServices.test.js
+
+| # | Test File | What is Tested | Expected Outcome |
+|---|-----------|---------------|-----------------|
+| 41 | auditLog.test.js | `logEvent` called the old way (only `defectId`) | Stored as a defect event with `recordId` = the defect, in the caller's transaction |
+| 42 | auditLog.test.js | `logEvent` for a lift | `recordType`, `recordId`, `recordLabel` stored; no defect |
+| 43 | auditLog.test.js | `logEvent` with no actor | `actorId` null (system action) |
+| 44 | auditLog.test.js | Defect event written with `DefectEvent.create()` directly (the seed) | Model hook sets `recordId` to the defect |
+| 45 | auditLog.test.js | Unknown record type | Refused by model validation |
+| 46 | auditLog.test.js | `describeUpdate` with nothing changed (blank vs null, 1 vs "1") | null - nothing logged |
+| 47 | auditLog.test.js | `describeUpdate` with changed fields | "Label: old → new" per field, (blank) for empty; unsent fields ignored |
+| 48 | auditLog.test.js | `describeUpdate` with `isActive` changed | Action `deactivated` / `reactivated` |
+| 49 | auditLog.test.js | `describeUpdate` with a format function | Company names instead of ids |
+| 50 | auditLog.test.js | `listEvents` paging and shape | Newest first, offset from the page, defect code `DEF-000012` and its lift code, actor or null |
+| 51 | auditLog.test.js | `listEvents` record type filter | Only that type |
+| 52 | auditLog.test.js | `listEvents` from / to | Whole Singapore days (UTC+8 boundaries) |
+| 53 | auditLog.test.js | `listEvents` search `DEF-000012` / `def-12` | That defect's events |
+| 54 | auditLog.test.js | `listEvents` text search | Record name, note, actor name, and defects on a matching lift |
+| 55 | auditLog.test.js | `listEvents` search with `%` and `_` | Searched for literally |
+| 56 | auditLog.test.js | `GET /api/audit-events` with no login; as inspector, contractor, member | 401; 403 |
+| 57 | auditLog.test.js | `GET /api/audit-events` as admin | Filters trimmed and passed on, unknown ones dropped, paging defaults 1 / 30 |
+| 58 | auditLog.test.js | Bad record type, bad date, `to` before `from`, page size over 100 | 422 `VALIDATION_ERROR` naming each problem |
+| 59 | registerServices.test.js | Add a lift | Lift and audit row saved in one transaction, with the admin as actor |
+| 60 | registerServices.test.js | Duplicate lift code at save | 409 and nothing logged |
+| 61 | registerServices.test.js | Deactivate a lift | Action `deactivated` |
+| 62 | registerServices.test.js | Move a lift to another contractor and change its street | Note names both companies and both streets |
+| 63 | registerServices.test.js | Save a lift without changing anything | Nothing logged |
+| 64 | registerServices.test.js | Import dry run | Nothing logged |
+| 65 | registerServices.test.js | Saved import | One `imported` entry with the file name, the codes added and the rows skipped |
+| 66 | registerServices.test.js | Import of 23 lifts | Note lists 20 codes, then "and 3 more"; no file name -> "CSV file" |
+| 67 | registerServices.test.js | Add, rename, deactivate a contractor | `created`; `updated` under the new name with the old one in the note; `deactivated` |
+| 68 | registerServices.test.js | Refused contractor deactivation | Nothing logged |
+| 69 | registerServices.test.js | Add a contractor account | Note "Role: contractor (Summit Elevators)"; no password or hash anywhere in the entry |
+| 70 | registerServices.test.js | Contractor account becomes an inspector | Note names the role and company change |
+| 71 | registerServices.test.js | Deactivate an account | Action `deactivated` |
+
+## Data protection (F07.4) - dataProtection.test.js and loginLimiter.test.js
+
+| # | Test File | What is Tested | Expected Outcome |
+|---|-----------|---------------|-----------------|
+| 72 | dataProtection.test.js | Routing table | More than 30 API routes found, including users and audit events |
+| 73 | dataProtection.test.js | Routes without `authenticate` | Only `POST /api/auth/register` and `POST /api/auth/login` |
+| 74 | dataProtection.test.js | Roles on every other route | Every route names its roles; none allows `member` |
+| 75 | dataProtection.test.js | Valid token | 200 |
+| 76 | dataProtection.test.js | Token signed with another secret, expired, altered to claim admin, or unsigned (`alg: none`) | 401 `TOKEN_EXPIRED`; the service is never called |
+| 77 | dataProtection.test.js | Signed token | HS256, 8-hour lifetime, claims are only sub, name, email, role, contractorId |
+| 78 | dataProtection.test.js | Production with no or a short `JWT_SECRET` | Refuses to sign or check tokens |
+| 79 | dataProtection.test.js | Production given a token signed with the shared dev secret | 401 |
+| 80 | dataProtection.test.js | Token issued before the account lost access | 401 `SESSION_REVOKED`; a newer token and other people's tokens still work |
+| 81 | dataProtection.test.js | Admin deactivates an account, or changes its role | Its sessions end |
+| 82 | dataProtection.test.js | Only the name changes, or the save fails | Sessions kept |
+| 83 | dataProtection.test.js | Start-up | Deactivated accounts' older tokens refused |
+| 84 | dataProtection.test.js | `GET /api/users` when the row has a password hash | Hash not in the response |
+| 85 | dataProtection.test.js | Response headers | nosniff, `X-Frame-Options: DENY`, `no-referrer`, no `X-Powered-By`; `/api` answers `Cache-Control: no-store` |
+| 86 | dataProtection.test.js | Production | `Strict-Transport-Security` set |
+| 87 | dataProtection.test.js | Broken JSON body | 400 `INVALID_JSON`, no parser details |
+| 88 | dataProtection.test.js | Database error during login | 500 with a plain message; details only in the server log |
+| 89 | loginLimiter.test.js | 5 wrong passwords, then the right one | 429 `TOO_MANY_ATTEMPTS` "Try again in 15 minutes", `Retry-After` header |
+| 90 | loginLimiter.test.js | Sign-in while locked | Password not even checked |
+| 91 | loginLimiter.test.js | Another email from the same place; same email in other letter case | Other email unaffected; case ignored |
+| 92 | loginLimiter.test.js | Successful sign-in | Count starts again |
+| 93 | loginLimiter.test.js | 15 minutes later | Allowed again |
+| 94 | loginLimiter.test.js | Requests refused for a missing field (422) | Not counted |
+
+## Data integrity (F07.5) - dataIntegrity.test.js
+
+| # | Test File | What is Tested | Expected Outcome |
+|---|-----------|---------------|-----------------|
+| 95 | dataIntegrity.test.js | Schema: lifts, inspections, inspection results, defects and sign-offs | Every link is a required foreign key to the right table, with RESTRICT (or CASCADE for a record's own parts) |
+| 96 | dataIntegrity.test.js | Schema: identifiers | `lift_code`, contractor `name`, checklist `code` and a defect's `inspection_result_id` are unique and required |
+| 97 | dataIntegrity.test.js | Schema: answers | One answer per checklist item per inspection |
+| 98 | dataIntegrity.test.js | Integrity migration on clean data | Case-insensitive unique company names; CHECK contractor role = has company; CHECKs on audit record types; company and defect deletes become RESTRICT |
+| 99 | dataIntegrity.test.js | Integrity migration with rows that break a rule | Stops before any change and lists each record to fix |
+| 100 | dataIntegrity.test.js | Integrity migration undo | Old delete rules back; rules and index removed |
+| 101 | dataIntegrity.test.js | Database refuses: duplicate, missing link, CHECK rule | 409 `DUPLICATE`, 409 `LINKED_RECORD`, 422 `INTEGRITY_RULE`; no database details in the answer |
+| 102 | dataIntegrity.test.js | Other database error | Plain 500 |
+| 103 | dataIntegrity.test.js | `createOrResetUser` contractor with no company | 422 naming `--contractor-id`; nothing saved |
+| 104 | dataIntegrity.test.js | Contractor with a company; other role given one; reset to another role | Company saved; null for other roles; cleared on reset |

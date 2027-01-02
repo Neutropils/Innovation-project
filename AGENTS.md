@@ -58,7 +58,7 @@ Do **not** commit `.env`, run `git push` to `main`, or install global packages a
 | `backend/` | `npm test` | Jest + Supertest |
 | `backend/` | `npm run db:test` | Check database connection, list tables |
 | `backend/` | `npm run db:migrate` | Apply pending migrations to the database in `DATABASE_URL` (`-- --undo` reverts the last one) |
-| `backend/` | `npm run db:create-user -- --email <e> --name "<n>" --role <admin\|inspector\|contractor\|member>` | Create a real login account; prints a generated password (`--reset` to change an existing one) |
+| `backend/` | `npm run db:create-user -- --email <e> --name "<n>" --role <admin\|inspector\|contractor\|member>` | Create a real login account; prints a generated password (`--reset` to change an existing one; a contractor also needs `--contractor-id <company id>`) |
 | `backend/` | `npm run db:seed` | Load demo contractors, lifts, checklist, logins and one defect in every status. Safe to re-run; the database is shared, so one person runs it |
 | `frontend/` | `npm run dev` | Vite dev server, port 5173, proxies `/api` → `localhost:3000` |
 | `frontend/` | `npm run build` | Production build - must succeed (CI checks it) |

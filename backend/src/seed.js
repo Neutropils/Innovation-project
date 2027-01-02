@@ -150,7 +150,8 @@ async function seedUsers(contractors) {
   for (const { contractorId, ...account } of accounts) {
     let user = await User.findOne({ where: { email: account.email } })
     if (!user) {
-      const result = await createOrResetUser(account)
+      // The company is set as the account is created: the database refuses a contractor without one
+      const result = await createOrResetUser({ ...account, contractorId })
       console.log(`Created ${account.role.padEnd(10)} ${account.email}  password: ${result.password}`)
       user = await User.findOne({ where: { email: account.email } })
     }
