@@ -73,13 +73,18 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 52 | Empty and error states of a tab | Empty state; error alert with a retry that loads |
 | 53 | Lift form saved empty | A message under each required field |
 | 54 | Wrong lift code and postal code formats | "Use the format LIFT-0000", "Postal code is 6 digits" |
-| 55 | Add a lift | Confirmation, and the list grows to 13 |
+| 55 | Add a lift | Confirmation toast, and the list grows to 13 |
+| 73 | Edit a lift and save | Toast "LIFT-0428 updated." |
+| 74 | Export the register | File downloaded; toast says 12 lifts and the file name |
+| 75 | Export while offline | Error toast says export needs a connection; nothing downloaded |
 | 56 | Duplicate lift code | Message under the field; form stays filled in |
 | 57 | Connection drops during a save | "Nothing was saved"; entries kept |
 | 58 | Deactivate a lift | Marked Inactive in Admin; gone from the inspector's list |
 | 59 | Deactivate a contractor that still has lifts | Refused, says to move the lifts first |
 | 60 | Contractor form: bad email, then duplicate name | Message under each field |
-| 61 | Add a contractor account | Lift company required; then confirmation with a one-time password |
+| 76 | Edit a contractor and save | Toast "Apex Lifts updated." |
+| 61 | Add a contractor account | Lift company required; then confirmation with a one-time password, kept on the page (no toast) |
+| 77 | Edit a user and save | Toast "Ivy Tan updated." |
 | 62 | Email that already has an account | Message under the field |
 | 63 | Admin deactivates their own account | Refused |
 | 64 | Import the sample with problems | Check shows 4 fixes and 4 rejects, nothing saved; confirm adds 3; register shows 15 |
@@ -88,6 +93,20 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 67 | Upload an empty file | Refused |
 | 68 | File with the wrong columns | Names the missing columns |
 | 69 | Every row rejected | Import button disabled; nothing saved |
+
+## toast.test.jsx - shared action feedback (F06.4)
+
+| # | What is Tested | Expected Outcome |
+|---|---------------|-----------------|
+| 78 | `toast.success` with a description | Shown as a status in the Notifications region, with both lines |
+| 79 | `toast.error` | Shown as an alert (announced straight away) |
+| 80 | Auto-dismiss | Success gone after 5 s, error after 8 s |
+| 81 | Pointer on the message | Timer pauses; after leaving, only the time left runs |
+| 82 | Dismiss button | Message closes |
+| 83 | Four messages in a row | Only the newest three shown |
+| 84 | Same message twice | Shown once |
+| 85 | No Toaster on the page | `toast()` does nothing and does not throw |
+| 86 | Toaster unmounted (sign out) | Leftover messages dropped |
 
 ## officialChecklist.test.js - the official EMS spot-check form in the prototype
 
