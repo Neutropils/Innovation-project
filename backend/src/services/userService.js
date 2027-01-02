@@ -1,7 +1,9 @@
 const crypto = require('crypto')
 const bcrypt = require('bcryptjs')
 const { UniqueConstraintError } = require('sequelize')
+const sequelize = require('../config')
 const { User, Contractor, ROLES } = require('../models')
+const { logEvent, describeUpdate } = require('./auditService')
 const { appError } = require('../utils')
 
 const BCRYPT_ROUNDS = 12
@@ -66,6 +68,15 @@ function toApi(user) {
 
 const notFound = () => appError(404, 'NOT_FOUND', 'That account no longer exists.')
 
+// Fields named in an audit note when an account is updated (F07.3). The password is never
+// listed: the log says an account changed, not its secrets.
+const AUDIT_FIELDS = { name: 'Name', email: 'Email', role: 'Role', contractorId: 'Lift company' }
+
+async function contractorNames(ids, transaction) {
+  const rows = await Contractor.findAll({ where: { id: ids.filter(Boolean) }, attributes: ['id', 'name'], raw: true, transaction })
+  return new Map(rows.map((c) => [c.id, c.name]))
+}
+
 async function findUser(id) {
   const user = await User.findByPk(id, { include: [CONTRACTOR_INCLUDE] })
   if (!user) throw notFound()
@@ -97,13 +108,27 @@ async function listUsers() {
 
 // Creates an account with a one-time password. The password is returned once, for the admin to
 // pass on privately - it is never stored or shown again.
-async function createUser({ name, email, role, contractorId, isActive = true }) {
+// `actor` is req.user - who is recorded in the audit log. The account and its audit entry are
+// one transaction.
+async function createUser({ name, email, role, contractorId, isActive = true }, actor) {
   await assertEmailFree(email)
   const linkedContractor = await contractorFor(role, contractorId)
   const temporaryPassword = generatePassword()
   const password = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS)
-  const user = await User.create({ name, email, role, contractorId: linkedContractor, isActive, password })
-    .catch((err) => rethrowDuplicate(err, email))
+  const user = await sequelize.transaction(async (transaction) => {
+    const saved = await User.create({ name, email, role, contractorId: linkedContractor, isActive, password }, { transaction })
+      .catch((err) => rethrowDuplicate(err, email))
+    const company = linkedContractor ? (await contractorNames([linkedContractor], transaction)).get(linkedContractor) : null
+    await logEvent({
+      actorId: actor?.sub,
+      action: 'created',
+      recordType: 'user',
+      recordId: saved.id,
+      recordLabel: saved.email,
+      note: `Role: ${role}${company ? ` (${company})` : ''}`,
+    }, { transaction })
+    return saved
+  })
   return { ...toApi(await findUser(user.id)), temporaryPassword }
 }
 
@@ -124,7 +149,17 @@ async function updateUser(id, changes, actor) {
   const contractorId = await contractorFor(role, changes.contractorId !== undefined ? changes.contractorId : user.contractorId)
   const { name, email, isActive } = changes
   const values = Object.fromEntries(Object.entries({ name, email, role, contractorId, isActive }).filter(([, v]) => v !== undefined))
-  await user.update(values).catch((err) => rethrowDuplicate(err, values.email ?? user.email))
+
+  const before = { name: user.name, email: user.email, role: user.role, contractorId: user.contractorId ?? null, isActive: user.isActive }
+  await sequelize.transaction(async (transaction) => {
+    await user.update(values, { transaction }).catch((err) => rethrowDuplicate(err, values.email ?? user.email))
+    const movedCompany = values.contractorId !== before.contractorId
+    const names = movedCompany ? await contractorNames([before.contractorId, values.contractorId], transaction) : new Map()
+    const event = describeUpdate(before, values, AUDIT_FIELDS, (field, value) => (field === 'contractorId' ? names.get(value) ?? value : value))
+    if (event) {
+      await logEvent({ actorId: actor?.sub, ...event, recordType: 'user', recordId: user.id, recordLabel: user.email }, { transaction })
+    }
+  })
   return toApi(await findUser(user.id))
 }
 
