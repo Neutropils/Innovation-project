@@ -89,3 +89,31 @@ Source: [design/ems-drive-review.md](../../../design/ems-drive-review.md).
 | 69 | registerServices.test.js | Add a contractor account | Note "Role: contractor (Summit Elevators)"; no password or hash anywhere in the entry |
 | 70 | registerServices.test.js | Contractor account becomes an inspector | Note names the role and company change |
 | 71 | registerServices.test.js | Deactivate an account | Action `deactivated` |
+
+## Data protection (F07.4) - dataProtection.test.js and loginLimiter.test.js
+
+| # | Test File | What is Tested | Expected Outcome |
+|---|-----------|---------------|-----------------|
+| 72 | dataProtection.test.js | Routing table | More than 30 API routes found, including users and audit events |
+| 73 | dataProtection.test.js | Routes without `authenticate` | Only `POST /api/auth/register` and `POST /api/auth/login` |
+| 74 | dataProtection.test.js | Roles on every other route | Every route names its roles; none allows `member` |
+| 75 | dataProtection.test.js | Valid token | 200 |
+| 76 | dataProtection.test.js | Token signed with another secret, expired, altered to claim admin, or unsigned (`alg: none`) | 401 `TOKEN_EXPIRED`; the service is never called |
+| 77 | dataProtection.test.js | Signed token | HS256, 8-hour lifetime, claims are only sub, name, email, role, contractorId |
+| 78 | dataProtection.test.js | Production with no or a short `JWT_SECRET` | Refuses to sign or check tokens |
+| 79 | dataProtection.test.js | Production given a token signed with the shared dev secret | 401 |
+| 80 | dataProtection.test.js | Token issued before the account lost access | 401 `SESSION_REVOKED`; a newer token and other people's tokens still work |
+| 81 | dataProtection.test.js | Admin deactivates an account, or changes its role | Its sessions end |
+| 82 | dataProtection.test.js | Only the name changes, or the save fails | Sessions kept |
+| 83 | dataProtection.test.js | Start-up | Deactivated accounts' older tokens refused |
+| 84 | dataProtection.test.js | `GET /api/users` when the row has a password hash | Hash not in the response |
+| 85 | dataProtection.test.js | Response headers | nosniff, `X-Frame-Options: DENY`, `no-referrer`, no `X-Powered-By`; `/api` answers `Cache-Control: no-store` |
+| 86 | dataProtection.test.js | Production | `Strict-Transport-Security` set |
+| 87 | dataProtection.test.js | Broken JSON body | 400 `INVALID_JSON`, no parser details |
+| 88 | dataProtection.test.js | Database error during login | 500 with a plain message; details only in the server log |
+| 89 | loginLimiter.test.js | 5 wrong passwords, then the right one | 429 `TOO_MANY_ATTEMPTS` "Try again in 15 minutes", `Retry-After` header |
+| 90 | loginLimiter.test.js | Sign-in while locked | Password not even checked |
+| 91 | loginLimiter.test.js | Another email from the same place; same email in other letter case | Other email unaffected; case ignored |
+| 92 | loginLimiter.test.js | Successful sign-in | Count starts again |
+| 93 | loginLimiter.test.js | 15 minutes later | Allowed again |
+| 94 | loginLimiter.test.js | Requests refused for a missing field (422) | Not counted |

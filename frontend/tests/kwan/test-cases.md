@@ -127,3 +127,9 @@ Lifts page and Admin page prototype (plan: `design/kwan/ai-coding-plan-lifts-adm
 | 70 | Prototype checklist codes and order | 25 items, A1-A9, B1-B8, C1-C8 in form order, sort order 1-25 |
 | 71 | Prototype checklist sections | Motor room (9), Lift car (8), Hoistway and lift pit (8) |
 | 72 | Demo defects | Every demo defect is linked to an item on the form |
+
+## loginLocked.test.jsx - too many wrong passwords (F07.4)
+
+| # | What is Tested | Expected Outcome |
+|---|---------------|-----------------|
+| 108 | Login answered with 429 | The API's message "Too many failed sign-ins. Try again in 15 minutes." is shown; no token stored |

@@ -4,6 +4,7 @@ const { UniqueConstraintError } = require('sequelize')
 const sequelize = require('../config')
 const { User, Contractor, ROLES } = require('../models')
 const { logEvent, describeUpdate } = require('./auditService')
+const { revokeSessions } = require('./sessionService')
 const { appError } = require('../utils')
 
 const BCRYPT_ROUNDS = 12
@@ -160,6 +161,13 @@ async function updateUser(id, changes, actor) {
       await logEvent({ actorId: actor?.sub, ...event, recordType: 'user', recordId: user.id, recordLabel: user.email }, { transaction })
     }
   })
+
+  // F07.4: their token still says the old role or company (or that they may sign in at all),
+  // so end their sessions now instead of when the token expires. Done after the commit, so a
+  // failed save leaves them signed in.
+  const lostAccess = (values.isActive === false && before.isActive) || values.role !== before.role || values.contractorId !== before.contractorId
+  if (lostAccess) revokeSessions(user.id)
+
   return toApi(await findUser(user.id))
 }
 

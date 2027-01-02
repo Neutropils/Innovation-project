@@ -1,20 +1,17 @@
 const bcrypt = require('bcryptjs')
-const jwt = require('jsonwebtoken')
 const { User } = require('../models')
 const { success, created, error } = require('../utils')
 const { registerSchema, loginSchema } = require('../validators')
+// Tokens are signed in one place (secret, algorithm and lifetime). The claims include
+// contractorId - the lift company of a contractor account, null for other roles - so
+// contractor routes can filter by company without another database lookup.
+const { signToken } = require('../services/tokenService')
 
-function signToken(user) {
-  const secret = process.env.NODE_ENV === 'production'
-    ? process.env.JWT_SECRET
-    : process.env.DEV_JWT_SECRET
-  return jwt.sign(
-    // contractorId: the lift company of a contractor account (null for other roles), so
-    // contractor routes can filter by company without another database lookup
-    { sub: user.id, name: user.name, email: user.email, role: user.role, contractorId: user.contractorId ?? null },
-    secret,
-    { expiresIn: '8h' }
-  )
+// F07.4: an unexpected error is logged on the server; the browser only gets a plain message,
+// never database or stack details that would help an attacker
+function serverError(res, err) {
+  console.error('[auth]', err)
+  return error(res, 'Something went wrong on our side.', 'INTERNAL_ERROR', 500)
 }
 
 async function register(req, res) {
@@ -33,7 +30,7 @@ async function register(req, res) {
     })
   } catch (err) {
     if (err.name === 'ValidationError') return error(res, err.errors.join(', '), 'VALIDATION_ERROR', 422)
-    return error(res, err.message, 'INTERNAL_ERROR', 500)
+    return serverError(res, err)
   }
 }
 
@@ -63,7 +60,7 @@ async function login(req, res) {
     })
   } catch (err) {
     if (err.name === 'ValidationError') return error(res, err.errors.join(', '), 'VALIDATION_ERROR', 422)
-    return error(res, err.message, 'INTERNAL_ERROR', 500)
+    return serverError(res, err)
   }
 }
 
